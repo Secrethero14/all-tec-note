@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BookCheck,
+  CheckCircle,
   ExternalLink,
   FileSpreadsheet,
   FileText,
@@ -59,6 +60,12 @@ export const RESOURCE_CATEGORIES = [
     shortDesc: 'Campus & session exam suggestions',
     icon: Lightbulb,
   },
+  {
+    id: 'suggestion_solve',
+    label: 'Suggestion Solve',
+    shortDesc: 'Solutions for exam suggestions',
+    icon: CheckCircle,
+  },
 ];
 
 const SOLVE_FORMATS = [
@@ -81,6 +88,10 @@ export function isPrivateTelegramLink(url) {
   );
 }
 
+export function normalizeLink(url) {
+  return url.trim().replace(/\/+$/, '').toLowerCase();
+}
+
 export default function ResourceForm({
   isAdmin = false,
   initialKind = 'note',
@@ -89,6 +100,7 @@ export default function ResourceForm({
   defaultLT = '',
   defaultSubject = '',
   defaultLink = '',
+  existingLinks = [],
   onKindChange,
   onSubmitItem,
 }) {
@@ -195,6 +207,12 @@ export default function ResourceForm({
   const privateLinkDetected =
     sourceType === 'telegram' && isPrivateTelegramLink(link);
 
+  const duplicateLinkDetected = useMemo(() => {
+    const norm = normalizeLink(link);
+    if (!norm) return false;
+    return existingLinks.some((l) => normalizeLink(l) === norm);
+  }, [link, existingLinks]);
+
   const toggleTarget = (occ) => {
     const key = targetKey(occ);
     setSelectedTargets((prev) =>
@@ -274,7 +292,8 @@ export default function ResourceForm({
         (kind === 'ct' ||
           kind === 'ct_solve' ||
           kind === 'slide' ||
-          kind === 'suggestion') &&
+          kind === 'suggestion' ||
+          kind === 'suggestion_solve') &&
         !(usesAllTecCheckbox && isAllTec) &&
         !campusId
       ) {
@@ -282,7 +301,10 @@ export default function ResourceForm({
         return;
       }
       if (
-        (kind === 'ct' || kind === 'ct_solve' || kind === 'suggestion') &&
+        (kind === 'ct' ||
+          kind === 'ct_solve' ||
+          kind === 'suggestion' ||
+          kind === 'suggestion_solve') &&
         !session
       ) {
         setValidationError('দয়া করে Session সিলেক্ট করুন।');
@@ -297,7 +319,7 @@ export default function ResourceForm({
         return;
       }
     }
-    if (!link.trim() || privateLinkDetected) return;
+    if (!link.trim() || privateLinkDetected || duplicateLinkDetected) return;
 
     const resourceCampus =
       usesAllTecCheckbox && isAllTec
@@ -324,6 +346,9 @@ export default function ResourceForm({
       ct_solve: ctMeta ? `${subject} CT Solve (${ctMeta})` : `${subject} CT Solve`,
       slide: `${subject} Lecture Slides`,
       suggestion: session ? `${subject} Suggestion (${session})` : `${subject} Suggestion`,
+      suggestion_solve: session
+        ? `${subject} Suggestion Solve (${session})`
+        : `${subject} Suggestion Solve`,
     };
 
     const finalTitle =
@@ -350,7 +375,11 @@ export default function ResourceForm({
       link: link.trim(),
       campus: resourceCampus,
       session:
-        (kind === 'ct' || kind === 'ct_solve' || kind === 'suggestion') && session
+        (kind === 'ct' ||
+          kind === 'ct_solve' ||
+          kind === 'suggestion' ||
+          kind === 'suggestion_solve') &&
+        session
           ? session
           : undefined,
       ctNumber:
@@ -362,6 +391,7 @@ export default function ResourceForm({
         kind === 'pyq_solve' && solvedUpTo.trim()
           ? solvedUpTo.trim()
           : undefined,
+      authorName: baseName,
       uploader: finalUploader,
       targets: resolvedTargets,
       status: isAdmin ? 'approved' : 'pending',
@@ -416,6 +446,8 @@ export default function ResourceForm({
             ? "Teacher's Slide Details"
             : kind === 'suggestion'
             ? 'Suggestion Details'
+            : kind === 'suggestion_solve'
+            ? 'Suggestion Solve Details'
             : 'Select Subject & Target'}
         </div>
 
@@ -722,10 +754,15 @@ export default function ResourceForm({
           </div>
         )}
 
-        {kind === 'suggestion' && (
+        {(kind === 'suggestion' || kind === 'suggestion_solve') && (
           <div className="form-grid" style={{ marginBottom: 0 }}>
             <div className="form-group">
-              <label>Suggestion Campus {isAdmin ? '(Optional)' : ''}</label>
+              <label>
+                {kind === 'suggestion_solve'
+                  ? 'Suggestion Campus'
+                  : 'Suggestion Campus'}{' '}
+                {isAdmin ? '(Optional)' : ''}
+              </label>
               <select
                 required={!isAdmin}
                 className="form-control"
@@ -771,12 +808,20 @@ export default function ResourceForm({
             </div>
 
             <div className="form-group">
-              <label>Title (কীসের সাজেশন?)</label>
+              <label>
+                {kind === 'suggestion_solve'
+                  ? 'Title (কোন সাজেশনের সলভ / কতটুকু কভার করেছে?)'
+                  : 'Title (কীসের সাজেশন?)'}
+              </label>
               <input
                 type="text"
                 required
                 className="form-control"
-                placeholder="e.g. Final Exam Suggestion"
+                placeholder={
+                  kind === 'suggestion_solve'
+                    ? 'e.g. Final Suggestion Solve'
+                    : 'e.g. Final Exam Suggestion'
+                }
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -846,6 +891,12 @@ export default function ResourceForm({
         {privateLinkDetected && (
           <div className="alert-danger">
             লিংকে <code>t.me/c/</code> থাকলে বুঝতে হবে ওটি প্রাইভেট গ্রুপ বা চ্যানেলের লিংক—ওই গ্রুপের মেম্বাররা ছাড়া কেউ এটি দেখতে পারবে না! দয়া করে ওপরে <strong>Open Telegram Bot</strong>-এ গিয়ে ফাইলটি ফরওয়ার্ড বা আপলোড করুন, তারপর বটের দেওয়া পাবলিক লিংকটি এখানে বসান।
+          </div>
+        )}
+
+        {duplicateLinkDetected && (
+          <div className="alert-danger">
+            এই লিংকটি ইতিমধ্যেই ওয়েবসাইটে সাবমিট করা আছে! একই ফাইল দুইবার আপলোড করার প্রয়োজন নেই।
           </div>
         )}
       </div>
@@ -957,12 +1008,15 @@ export default function ResourceForm({
 
       <button
         type="submit"
-        disabled={privateLinkDetected}
+        disabled={privateLinkDetected || duplicateLinkDetected}
         className="btn btn-primary"
         style={{
           width: '100%',
-          opacity: privateLinkDetected ? 0.5 : 1,
-          cursor: privateLinkDetected ? 'not-allowed' : 'pointer',
+          opacity: privateLinkDetected || duplicateLinkDetected ? 0.5 : 1,
+          cursor:
+            privateLinkDetected || duplicateLinkDetected
+              ? 'not-allowed'
+              : 'pointer',
         }}
       >
         <Upload size={16} />

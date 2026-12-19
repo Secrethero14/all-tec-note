@@ -13,6 +13,7 @@ import {
   Star,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-react';
 import {
   CAMPUSES,
@@ -28,6 +29,7 @@ import StudentPortal, { itemMatchesSlot } from './components/StudentPortal';
 const STORAGE_KEY = 'tec_notes_hub_items_v1';
 const VIEWED_KEY = 'tec_notes_hub_viewed_v1';
 const STARRED_KEY = 'tec_notes_hub_starred_v1';
+const VISITOR_KEY = 'tec_notes_hub_visitors_v1';
 
 function TwoEyesIcon({ size = 16 }) {
   return (
@@ -208,6 +210,38 @@ export default function App() {
   const [viewedIds, setViewedIds] = useState(loadViewedIds);
   const [starredIds, setStarredIds] = useState(loadStarredIds);
   const [adminSuccessMsg, setAdminSuccessMsg] = useState('');
+  const [visitorCount, setVisitorCount] = useState(0);
+  const [displayVisitors, setDisplayVisitors] = useState(0);
+
+  // Track visitor count (seeded locally until Supabase connects)
+  useEffect(() => {
+    let target = 1;
+    try {
+      const prev = parseInt(localStorage.getItem(VISITOR_KEY) || '0', 10);
+      target = (Number.isFinite(prev) ? prev : 0) + 1;
+      localStorage.setItem(VISITOR_KEY, String(target));
+    } catch {
+      target = 1;
+    }
+    setVisitorCount(target);
+  }, []);
+
+  // Subtle smooth count-up animation
+  useEffect(() => {
+    if (visitorCount <= 0) return;
+    let frame = 0;
+    const steps = 18;
+    const timer = setInterval(() => {
+      frame += 1;
+      if (frame >= steps) {
+        setDisplayVisitors(visitorCount);
+        clearInterval(timer);
+      } else {
+        setDisplayVisitors(Math.max(1, Math.round((visitorCount * frame) / steps)));
+      }
+    }, 25);
+    return () => clearInterval(timer);
+  }, [visitorCount]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -385,6 +419,7 @@ export default function App() {
         {mode === 'student' ? (
           <StudentPortal
             items={items.filter((i) => i.status === 'approved')}
+            existingLinks={items.map((i) => i.link)}
             viewedIds={viewedIds}
             starredIds={starredIds}
             onMarkViewed={handleMarkViewed}
@@ -478,6 +513,7 @@ export default function App() {
                       : ''
                   }
                   defaultLink={urlParams.get('link') || ''}
+                  existingLinks={items.map((i) => i.link)}
                   onSubmitItem={(item) => {
                     handleAddItem(item);
                     setAdminSuccessMsg(
@@ -509,6 +545,17 @@ export default function App() {
           </>
         )}
       </main>
+
+      <footer className="app-footer">
+        <div className="footer-inner">
+          <span>TEC Notes &amp; CT Hub &bull; Built for all 10 TEC Campuses</span>
+          <span className="visitor-pill" title="Total site visits">
+            <span className="visitor-dot" />
+            <Users size={14} />
+            Total Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
@@ -540,7 +587,8 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
         (resourceTab === 'ct' ||
           resourceTab === 'ct_solve' ||
           resourceTab === 'slide' ||
-          resourceTab === 'suggestion') &&
+          resourceTab === 'suggestion' ||
+          resourceTab === 'suggestion_solve') &&
         campusFilter !== 'ALL' &&
         item.campus !== campusFilter &&
         item.campus !== 'All TEC'
@@ -551,7 +599,8 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
       if (
         (resourceTab === 'ct' ||
           resourceTab === 'ct_solve' ||
-          resourceTab === 'suggestion') &&
+          resourceTab === 'suggestion' ||
+          resourceTab === 'suggestion_solve') &&
         sessionFilter !== 'ALL' &&
         item.session !== sessionFilter
       ) {
@@ -659,7 +708,8 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
         {(resourceTab === 'ct' ||
           resourceTab === 'ct_solve' ||
           resourceTab === 'slide' ||
-          resourceTab === 'suggestion') && (
+          resourceTab === 'suggestion' ||
+          resourceTab === 'suggestion_solve') && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <select
               className="form-control"

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Award,
   CheckCircle2,
   ChevronRight,
   ExternalLink,
   Plus,
   Search,
   Star,
+  User,
 } from 'lucide-react';
 import {
   CAMPUSES,
@@ -68,6 +70,12 @@ export function itemMatchesDept(item, kind, dept) {
   return item.dept === dept;
 }
 
+function getAuthorName(item) {
+  if (item.authorName) return item.authorName;
+  const raw = item.uploader || 'Student';
+  return raw.split('(')[0].trim() || 'Student';
+}
+
 function readPortalFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const cat = RESOURCE_CATEGORIES.some((c) => c.id === params.get('cat'))
@@ -78,22 +86,26 @@ function readPortalFromUrl() {
     : null;
   const lt = LEVEL_TERMS.includes(params.get('lt')) ? params.get('lt') : null;
   const sub = params.get('sub') || null;
+  const author = params.get('author') || null;
   const share = params.get('share') === '1' || Boolean(params.get('link'));
   const shareTab = RESOURCE_CATEGORIES.some((c) => c.id === params.get('tab'))
     ? params.get('tab')
     : null;
-  return { cat, dept, lt, sub, share, shareTab };
+  return { cat, dept, lt, sub, author, share, shareTab };
 }
 
-function buildPortalUrl({ cat, dept, lt, sub, share, shareTab }) {
+function buildPortalUrl({ cat, dept, lt, sub, author, share, shareTab }) {
   const params = new URLSearchParams();
-  if (cat) params.set('cat', cat);
-  if (dept) params.set('dept', dept);
-  if (lt) params.set('lt', lt);
-  if (sub) params.set('sub', sub);
-  if (share) {
+  if (author) {
+    params.set('author', author);
+  } else if (share) {
     params.set('share', '1');
     if (shareTab) params.set('tab', shareTab);
+  } else {
+    if (cat) params.set('cat', cat);
+    if (dept) params.set('dept', dept);
+    if (lt) params.set('lt', lt);
+    if (sub) params.set('sub', sub);
   }
   const qs = params.toString();
   return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
@@ -101,6 +113,7 @@ function buildPortalUrl({ cat, dept, lt, sub, share, shareTab }) {
 
 export default function StudentPortal({
   items,
+  existingLinks = [],
   viewedIds,
   starredIds,
   onMarkViewed,
@@ -125,6 +138,9 @@ export default function StudentPortal({
   );
   const [selectedSubject, setSelectedSubject] = useState(
     initialSubmitLink ? null : initialRoute.sub
+  );
+  const [selectedAuthor, setSelectedAuthor] = useState(
+    initialSubmitLink ? null : initialRoute.author
   );
 
   // Filters inside Subject view
@@ -155,6 +171,7 @@ export default function StudentPortal({
         dept: next.dept ?? null,
         lt: next.lt ?? null,
         sub: next.sub ?? null,
+        author: next.author ?? null,
         share: Boolean(next.share),
         shareTab: next.shareTab ?? (next.share ? next.cat || 'note' : null),
         isPortalStep: true,
@@ -164,6 +181,7 @@ export default function StudentPortal({
       setSelectedDept(state.dept);
       setSelectedLT(state.lt);
       setSelectedSubject(state.sub);
+      setSelectedAuthor(state.author);
       setShowSubmitModal(state.share);
       if (state.shareTab) setShareTab(state.shareTab);
       resetFilters();
@@ -181,6 +199,7 @@ export default function StudentPortal({
       setSelectedDept(route.dept);
       setSelectedLT(route.lt);
       setSelectedSubject(route.sub);
+      setSelectedAuthor(route.author);
       setShowSubmitModal(route.share);
       if (route.shareTab) setShareTab(route.shareTab);
       resetFilters();
@@ -189,7 +208,25 @@ export default function StudentPortal({
     return () => window.removeEventListener('popstate', onPopState);
   }, [resetFilters]);
 
-  // Live Subject Search across all 4 departments
+  // Top Contributors aggregation
+  const contributors = useMemo(() => {
+    const map = new Map();
+    for (const item of items) {
+      const name = getAuthorName(item);
+      if (!name || name === 'Student') continue;
+      const prev = map.get(name) || { name, count: 0, stars: 0, views: 0 };
+      prev.count += 1;
+      prev.stars += item.stars || 0;
+      prev.views += item.views || 0;
+      map.set(name, prev);
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return b.stars - a.stars;
+    });
+  }, [items]);
+
+  // Live Subject & Contributor Search
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (q.length < 2) return [];
@@ -198,15 +235,30 @@ export default function StudentPortal({
       for (const lt of LEVEL_TERMS) {
         for (const sub of CURRICULUM[d.id][lt]) {
           if (formatSubjectLabel(sub).toLowerCase().includes(q)) {
-            matches.push({ dept: d.id, deptName: d.name, levelTerm: lt, subject: sub });
+            matches.push({
+              type: 'subject',
+              dept: d.id,
+              deptName: d.name,
+              levelTerm: lt,
+              subject: sub,
+            });
           }
         }
       }
     }
-    return matches.slice(0, 12);
-  }, [searchQuery]);
+    const authorMatches = contributors
+      .filter((c) => c.name.toLowerCase().includes(q))
+      .slice(0, 3)
+      .map((c) => ({ type: 'author', ...c }));
+    return [...authorMatches, ...matches.slice(0, 10)];
+  }, [searchQuery, contributors]);
 
   const handleSelectSearchResult = (res) => {
+    if (res.type === 'author') {
+      navigateTo({ author: res.name });
+      setSearchQuery('');
+      return;
+    }
     navigateTo({
       cat: selectedCategory || 'note',
       dept: res.dept,
@@ -248,7 +300,8 @@ export default function StudentPortal({
         (selectedCategory === 'ct' ||
           selectedCategory === 'ct_solve' ||
           selectedCategory === 'slide' ||
-          selectedCategory === 'suggestion') &&
+          selectedCategory === 'suggestion' ||
+          selectedCategory === 'suggestion_solve') &&
         campusFilter !== 'ALL' &&
         item.campus !== campusFilter &&
         item.campus !== 'All TEC'
@@ -259,7 +312,8 @@ export default function StudentPortal({
       if (
         (selectedCategory === 'ct' ||
           selectedCategory === 'ct_solve' ||
-          selectedCategory === 'suggestion') &&
+          selectedCategory === 'suggestion' ||
+          selectedCategory === 'suggestion_solve') &&
         sessionFilter !== 'ALL' &&
         item.session !== sessionFilter
       ) {
@@ -376,6 +430,7 @@ export default function StudentPortal({
           defaultLT={initialSubmitLink ? initialSubmitLT || '' : ''}
           defaultSubject=""
           defaultLink={initialSubmitLink || ''}
+          existingLinks={existingLinks}
           onKindChange={(newKind) => {
             setShareTab(newKind);
             const updated = {
@@ -402,6 +457,133 @@ export default function StudentPortal({
     );
   }
 
+  // Dedicated Contributor Profile view (?author=Nefaur)
+  if (selectedAuthor) {
+    const authorItems = items
+      .filter(
+        (i) => getAuthorName(i).toLowerCase() === selectedAuthor.toLowerCase()
+      )
+      .sort((a, b) => (b.stars || 0) - (a.stars || 0));
+    const totalAuthorStars = authorItems.reduce(
+      (sum, i) => sum + (i.stars || 0),
+      0
+    );
+    const totalAuthorViews = authorItems.reduce(
+      (sum, i) => sum + (i.views || 0),
+      0
+    );
+
+    return (
+      <section className="card">
+        <div className="breadcrumb-bar">
+          <div className="breadcrumb-trail">
+            <button
+              type="button"
+              className="breadcrumb-link"
+              onClick={() => navigateTo({})}
+            >
+              Home
+            </button>
+            <ChevronRight size={14} />
+            <span className="breadcrumb-current">Contributor: {selectedAuthor}</span>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              if (window.history.state?.isPortalStep) {
+                window.history.back();
+              } else {
+                navigateTo({});
+              }
+            }}
+          >
+            <ArrowLeft size={14} />
+            Back
+          </button>
+        </div>
+
+        <div className="card-header">
+          <h2 className="card-title">
+            <User size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+            All Resources by {selectedAuthor}
+          </h2>
+          <p className="card-subtitle">
+            {authorItems.length} Uploads &bull; {totalAuthorStars} Stars &bull;{' '}
+            {totalAuthorViews} Opens
+          </p>
+        </div>
+
+        {authorItems.length === 0 ? (
+          <div className="empty-state">
+            No published uploads found for <strong>{selectedAuthor}</strong> yet.
+          </div>
+        ) : (
+          <div className="resource-list">
+            {authorItems.map((item) => {
+              const isViewed = viewedIds.includes(item.id);
+              const isStarred = starredIds.includes(item.id);
+              const catLabel =
+                RESOURCE_CATEGORIES.find((c) => c.id === item.kind)?.label ||
+                item.kind;
+
+              return (
+                <div key={item.id} className="resource-item">
+                  <div className="resource-info">
+                    <h4>
+                      {item.title}
+                      <span className="tag tag-blue">{catLabel}</span>
+                      <span className="tag">
+                        {item.dept} &bull; {item.levelTerm} &bull; {item.subject}
+                      </span>
+                      {isViewed && <span className="tag tag-green">✓ Viewed</span>}
+                    </h4>
+                    <div className="resource-sub">
+                      Campus: {item.campus} &bull; By {item.uploader} &bull;{' '}
+                      {item.createdAt}
+                    </div>
+                  </div>
+
+                  <div className="metric-group">
+                    <span className="views-pill" title="Total opens">
+                      <TwoEyesIcon size={17} />
+                      {item.views || 0}
+                    </span>
+
+                    <button
+                      type="button"
+                      className={`star-btn ${isStarred ? 'starred' : ''}`}
+                      onClick={() => onToggleStar(item.id)}
+                    >
+                      <Star
+                        size={14}
+                        fill={isStarred ? '#b47d1c' : 'none'}
+                        strokeWidth={1.8}
+                      />
+                      {item.stars || 0}
+                    </button>
+
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => onMarkViewed(item.id)}
+                    >
+                      Open
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
     <div>
       {/* Hero + Direct Subject Search */}
@@ -410,7 +592,7 @@ export default function StudentPortal({
           <div>
             <h2>TEC Academic Resources</h2>
             <p>
-              Notes, CT Questions, PYQ Solves, CT Solves, Teacher&apos;s Slides &amp; Suggestions across 10 TEC Campuses.
+              Notes, CT Questions, PYQ Solves, CT Solves, Slides &amp; Suggestions across 10 TEC Campuses.
             </p>
           </div>
           <button
@@ -443,7 +625,7 @@ export default function StudentPortal({
           <input
             type="text"
             className="search-input"
-            placeholder="Search any subject directly (e.g. NTF, Spinning, ACYM, Math-1)..."
+            placeholder="Search any subject or contributor (e.g. NTF, ACYM, Math-1, Nefaur)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -451,52 +633,107 @@ export default function StudentPortal({
 
         {searchResults.length > 0 && (
           <div className="search-results">
-            {searchResults.map((res) => (
-              <button
-                key={`${res.dept}-${res.levelTerm}-${res.subject}`}
-                type="button"
-                className="subject-card"
-                onClick={() => handleSelectSearchResult(res)}
-              >
-                <h4>{formatSubjectLabel(res.subject)}</h4>
-                <div className="subject-meta">
-                  <span>{res.dept}</span>
-                  <span>&bull;</span>
-                  <span>{res.levelTerm}</span>
-                </div>
-              </button>
-            ))}
+            {searchResults.map((res, idx) =>
+              res.type === 'author' ? (
+                <button
+                  key={`author-${res.name}-${idx}`}
+                  type="button"
+                  className="subject-card"
+                  onClick={() => handleSelectSearchResult(res)}
+                >
+                  <h4>Contributor: {res.name}</h4>
+                  <div className="subject-meta">
+                    <span>{res.count} Uploads</span>
+                    <span>&bull;</span>
+                    <span>{res.stars} Stars</span>
+                  </div>
+                </button>
+              ) : (
+                <button
+                  key={`${res.dept}-${res.levelTerm}-${res.subject}`}
+                  type="button"
+                  className="subject-card"
+                  onClick={() => handleSelectSearchResult(res)}
+                >
+                  <h4>{formatSubjectLabel(res.subject)}</h4>
+                  <div className="subject-meta">
+                    <span>{res.dept}</span>
+                    <span>&bull;</span>
+                    <span>{res.levelTerm}</span>
+                  </div>
+                </button>
+              )
+            )}
           </div>
         )}
       </section>
 
-      {/* Step 1: 6 Category Cards */}
+      {/* Step 1: Category Cards + Top Contributors */}
       {!selectedCategory && (
-        <section className="category-grid">
-          {RESOURCE_CATEGORIES.map((cat) => {
-            const Icon = cat.icon;
-            const count = items.filter((i) => i.kind === cat.id).length;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                className="category-card"
-                onClick={() => {
-                  navigateTo({ cat: cat.id });
-                }}
-              >
-                <div className="category-icon">
-                  <Icon size={22} />
-                </div>
-                <div>
-                  <h3>{cat.label}</h3>
-                  <p>{cat.shortDesc}</p>
-                  <span className="category-count">{count} Available</span>
-                </div>
-              </button>
-            );
-          })}
-        </section>
+        <>
+          <section className="category-grid">
+            {RESOURCE_CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              const count = items.filter((i) => i.kind === cat.id).length;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className="category-card"
+                  onClick={() => {
+                    navigateTo({ cat: cat.id });
+                  }}
+                >
+                  <div className="category-icon">
+                    <Icon size={22} />
+                  </div>
+                  <div>
+                    <h3>{cat.label}</h3>
+                    <p>{cat.shortDesc}</p>
+                    <span className="category-count">{count} Available</span>
+                  </div>
+                </button>
+              );
+            })}
+          </section>
+
+          {contributors.length > 0 && (
+            <section className="leaderboard-card">
+              <div className="shared-box-header" style={{ marginBottom: 4 }}>
+                <h4>
+                  <Award size={17} color="#2563eb" />
+                  Top Contributors
+                </h4>
+                <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                  Tap any name to view all their uploads
+                </span>
+              </div>
+              <div className="leaderboard-list">
+                {contributors.slice(0, 6).map((c, idx) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    className="leaderboard-item"
+                    onClick={() => navigateTo({ author: c.name })}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span className="rank-badge">#{idx + 1}</span>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
+                          {c.name}
+                        </div>
+                        <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                          {c.count} Uploads &bull; {c.stars} Stars
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight size={15} color="#64748b" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {/* Steps 2 to 5: Inside Selected Category */}
@@ -755,12 +992,14 @@ export default function StudentPortal({
                 selectedCategory === 'ct_solve' ||
                 selectedCategory === 'slide' ||
                 selectedCategory === 'suggestion' ||
+                selectedCategory === 'suggestion_solve' ||
                 selectedCategory === 'pyq_solve') && (
                 <div className="filter-bar">
                   {(selectedCategory === 'ct' ||
                     selectedCategory === 'ct_solve' ||
                     selectedCategory === 'slide' ||
-                    selectedCategory === 'suggestion') && (
+                    selectedCategory === 'suggestion' ||
+                    selectedCategory === 'suggestion_solve') && (
                     <select
                       className="form-control"
                       style={{ width: 'auto', padding: '6px 10px' }}
@@ -782,7 +1021,8 @@ export default function StudentPortal({
 
                   {(selectedCategory === 'ct' ||
                     selectedCategory === 'ct_solve' ||
-                    selectedCategory === 'suggestion') && (
+                    selectedCategory === 'suggestion' ||
+                    selectedCategory === 'suggestion_solve') && (
                     <select
                       className="form-control"
                       style={{ width: 'auto', padding: '6px 10px' }}
@@ -867,11 +1107,13 @@ export default function StudentPortal({
                                 {item.ctNumber} &bull; {item.session}
                               </span>
                             )}
-                            {item.kind === 'suggestion' && item.session && (
-                              <span className="tag tag-amber">
-                                Session {item.session}
-                              </span>
-                            )}
+                            {(item.kind === 'suggestion' ||
+                              item.kind === 'suggestion_solve') &&
+                              item.session && (
+                                <span className="tag tag-amber">
+                                  Session {item.session}
+                                </span>
+                              )}
                             {item.kind === 'pyq_solve' && item.solveFormat && (
                               <span className="tag tag-teal">
                                 {item.solveFormat}
@@ -892,8 +1134,17 @@ export default function StudentPortal({
                             )}
                           </h4>
                           <div className="resource-sub">
-                            Campus: {item.campus} &bull; By {item.uploader} &bull;{' '}
-                            {item.createdAt}
+                            Campus: {item.campus} &bull; By{' '}
+                            <button
+                              type="button"
+                              className="author-link"
+                              onClick={() =>
+                                navigateTo({ author: getAuthorName(item) })
+                              }
+                            >
+                              {item.uploader}
+                            </button>{' '}
+                            &bull; {item.createdAt}
                           </div>
                         </div>
 
