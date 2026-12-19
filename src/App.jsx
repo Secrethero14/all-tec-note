@@ -845,13 +845,14 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
 
 function ManagePanel({ items, onUpdateStatus, onDelete }) {
   const [editedTitles, setEditedTitles] = useState({});
+  const [openExistingFor, setOpenExistingFor] = useState(null);
 
   return (
     <div className="card">
       <div className="card-header">
         <h2 className="card-title">Admin Moderation Queue</h2>
         <p className="card-subtitle">
-          Review student submissions, edit title or coverage if needed, and approve or delete.
+          Review student submissions, check existing files in the same subject, edit title if needed, and approve or delete.
         </p>
       </div>
 
@@ -861,6 +862,18 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
         <div className="resource-list">
           {items.map((item) => {
             const currentTitle = editedTitles[item.id] ?? item.title;
+            const existingInSlot =
+              item.status !== 'approved'
+                ? items.filter(
+                    (other) =>
+                      other.id !== item.id &&
+                      other.status === 'approved' &&
+                      other.kind === item.kind &&
+                      other.subject === item.subject
+                  )
+                : [];
+            const isExpanded = openExistingFor === item.id;
+
             return (
               <div key={item.id} className="resource-item">
                 <div className="resource-info" style={{ flex: 1, minWidth: 240 }}>
@@ -902,6 +915,56 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                       }
                       placeholder="Edit title / coverage before approving..."
                     />
+                  )}
+                  {existingInSlot.length > 0 && (
+                    <div style={{ marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        style={{ fontSize: '0.76rem' }}
+                        onClick={() =>
+                          setOpenExistingFor(isExpanded ? null : item.id)
+                        }
+                      >
+                        {isExpanded ? 'Hide' : 'Check'} Existing in {item.subject} ({existingInSlot.length})
+                      </button>
+                      {isExpanded && (
+                        <div
+                          style={{
+                            marginTop: 8,
+                            padding: '8px 10px',
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: 8,
+                            fontSize: '0.8rem',
+                          }}
+                        >
+                          {existingInSlot.map((ex) => (
+                            <div
+                              key={ex.id}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                gap: 8,
+                                padding: '4px 0',
+                              }}
+                            >
+                              <span>
+                                &bull; {ex.title} ({ex.campus})
+                              </span>
+                              <a
+                                href={ex.link}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{ color: '#2563eb', fontWeight: 600 }}
+                              >
+                                Open
+                              </a>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
 
