@@ -374,7 +374,8 @@ function UploadPanel({ kind, onAdd }) {
     }
   };
 
-  const telegramDeepLink = `https://t.me/TECNotesArchiveBot?start=${dept}_${levelTerm.replace('-', '_')}`;
+  const botUsername = (import.meta.env.VITE_BOT_USERNAME || 'TECNotesArchiveBot').replace(/^@/, '');
+  const telegramDeepLink = `https://t.me/${botUsername}?start=${dept}_${levelTerm.replace('-', '_')}`;
 
   const handleSubmit = (e) => {
     e.preventDefault();
