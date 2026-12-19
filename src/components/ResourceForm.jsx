@@ -89,6 +89,7 @@ export default function ResourceForm({
   defaultLT = '',
   defaultSubject = '',
   defaultLink = '',
+  onKindChange,
   onSubmitItem,
 }) {
   const [kind, setKind] = useState(initialKind);
@@ -241,6 +242,7 @@ export default function ResourceForm({
     setUploaderLT('');
     setSourceType('telegram');
     setValidationError('');
+    if (onKindChange) onKindChange(newKind);
   };
 
   const handleSubmit = (e) => {

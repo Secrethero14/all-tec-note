@@ -196,8 +196,14 @@ export default function App() {
   const startsInAdmin =
     window.location.pathname.startsWith('/admin') || urlParams.get('admin') === '1';
 
+  const initialAdminTab = ['upload', 'browse', 'manage'].includes(
+    urlParams.get('atab')
+  )
+    ? urlParams.get('atab')
+    : 'upload';
+
   const [mode, setMode] = useState(startsInAdmin ? 'admin' : 'student');
-  const [activeTab, setActiveTab] = useState('upload');
+  const [activeTab, setActiveTab] = useState(initialAdminTab);
   const [items, setItems] = useState(loadInitialItems);
   const [viewedIds, setViewedIds] = useState(loadViewedIds);
   const [starredIds, setStarredIds] = useState(loadStarredIds);
@@ -209,6 +215,10 @@ export default function App() {
       const isAdm =
         window.location.pathname.startsWith('/admin') || p.get('admin') === '1';
       setMode(isAdm ? 'admin' : 'student');
+      const tab = p.get('atab');
+      if (['upload', 'browse', 'manage'].includes(tab)) {
+        setActiveTab(tab);
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -216,12 +226,17 @@ export default function App() {
 
   const switchMode = (nextMode) => {
     if (nextMode === 'admin') {
-      window.history.pushState({ admin: true }, '', '?admin=1');
+      window.history.pushState({ admin: true }, '', `?admin=1&atab=${activeTab}`);
       setMode('admin');
     } else {
       window.history.pushState({}, '', window.location.pathname);
       setMode('student');
     }
+  };
+
+  const switchAdminTab = (tab) => {
+    setActiveTab(tab);
+    window.history.replaceState({ admin: true }, '', `?admin=1&atab=${tab}`);
   };
 
   useEffect(() => {
@@ -329,7 +344,7 @@ export default function App() {
               <button
                 type="button"
                 className={`nav-tab ${activeTab === 'upload' ? 'active' : ''}`}
-                onClick={() => setActiveTab('upload')}
+                onClick={() => switchAdminTab('upload')}
               >
                 <Upload size={16} />
                 Upload Resource
@@ -337,7 +352,7 @@ export default function App() {
               <button
                 type="button"
                 className={`nav-tab ${activeTab === 'browse' ? 'active' : ''}`}
-                onClick={() => setActiveTab('browse')}
+                onClick={() => switchAdminTab('browse')}
               >
                 <FolderOpen size={16} />
                 Browse All
@@ -345,7 +360,7 @@ export default function App() {
               <button
                 type="button"
                 className={`nav-tab ${activeTab === 'manage' ? 'active' : ''}`}
-                onClick={() => setActiveTab('manage')}
+                onClick={() => switchAdminTab('manage')}
               >
                 <ShieldCheck size={16} />
                 Manage Queue

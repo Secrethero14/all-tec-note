@@ -79,16 +79,22 @@ function readPortalFromUrl() {
   const lt = LEVEL_TERMS.includes(params.get('lt')) ? params.get('lt') : null;
   const sub = params.get('sub') || null;
   const share = params.get('share') === '1' || Boolean(params.get('link'));
-  return { cat, dept, lt, sub, share };
+  const shareTab = RESOURCE_CATEGORIES.some((c) => c.id === params.get('tab'))
+    ? params.get('tab')
+    : null;
+  return { cat, dept, lt, sub, share, shareTab };
 }
 
-function buildPortalUrl({ cat, dept, lt, sub, share }) {
+function buildPortalUrl({ cat, dept, lt, sub, share, shareTab }) {
   const params = new URLSearchParams();
   if (cat) params.set('cat', cat);
   if (dept) params.set('dept', dept);
   if (lt) params.set('lt', lt);
   if (sub) params.set('sub', sub);
-  if (share) params.set('share', '1');
+  if (share) {
+    params.set('share', '1');
+    if (shareTab) params.set('tab', shareTab);
+  }
   const qs = params.toString();
   return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
 }
@@ -130,6 +136,9 @@ export default function StudentPortal({
   const [showSubmitModal, setShowSubmitModal] = useState(
     Boolean(initialSubmitLink) || initialRoute.share
   );
+  const [shareTab, setShareTab] = useState(
+    initialRoute.shareTab || initialRoute.cat || 'note'
+  );
   const [submitSuccess, setSubmitSuccess] = useState('');
 
   const resetFilters = useCallback(() => {
@@ -147,6 +156,7 @@ export default function StudentPortal({
         lt: next.lt ?? null,
         sub: next.sub ?? null,
         share: Boolean(next.share),
+        shareTab: next.shareTab ?? (next.share ? next.cat || 'note' : null),
         isPortalStep: true,
       };
       window.history.pushState(state, '', buildPortalUrl(state));
@@ -155,6 +165,7 @@ export default function StudentPortal({
       setSelectedLT(state.lt);
       setSelectedSubject(state.sub);
       setShowSubmitModal(state.share);
+      if (state.shareTab) setShareTab(state.shareTab);
       resetFilters();
     },
     [resetFilters]
@@ -171,6 +182,7 @@ export default function StudentPortal({
       setSelectedLT(route.lt);
       setSelectedSubject(route.sub);
       setShowSubmitModal(route.share);
+      if (route.shareTab) setShareTab(route.shareTab);
       resetFilters();
     };
     window.addEventListener('popstate', onPopState);
@@ -359,11 +371,24 @@ export default function StudentPortal({
 
         <ResourceForm
           isAdmin={false}
-          initialKind={selectedCategory || 'note'}
+          initialKind={shareTab}
           defaultDept={initialSubmitLink ? initialSubmitDept || '' : ''}
           defaultLT={initialSubmitLink ? initialSubmitLT || '' : ''}
           defaultSubject=""
           defaultLink={initialSubmitLink || ''}
+          onKindChange={(newKind) => {
+            setShareTab(newKind);
+            const updated = {
+              cat: selectedCategory,
+              dept: selectedDept,
+              lt: selectedLT,
+              sub: selectedSubject,
+              share: true,
+              shareTab: newKind,
+              isPortalStep: true,
+            };
+            window.history.replaceState(updated, '', buildPortalUrl(updated));
+          }}
           onSubmitItem={(newItem) => {
             onSubmitPending(newItem);
             closeSubmitModal();
