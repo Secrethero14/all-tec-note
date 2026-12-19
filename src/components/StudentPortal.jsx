@@ -7,7 +7,6 @@ import {
   Plus,
   Search,
   Star,
-  X,
 } from 'lucide-react';
 import {
   CAMPUSES,
@@ -323,6 +322,60 @@ export default function StudentPortal({
     window.history.replaceState(clean, '', buildPortalUrl(clean));
     setShowSubmitModal(false);
   };
+
+  // Dedicated full-page "Share Your Resources" view
+  if (showSubmitModal) {
+    return (
+      <section className="card">
+        <div className="breadcrumb-bar">
+          <div className="breadcrumb-trail">
+            <button
+              type="button"
+              className="breadcrumb-link"
+              onClick={() => navigateTo({})}
+            >
+              Home
+            </button>
+            <ChevronRight size={14} />
+            <span className="breadcrumb-current">Share Your Resources</span>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={closeSubmitModal}
+          >
+            <ArrowLeft size={14} />
+            Back
+          </button>
+        </div>
+
+        <div className="card-header">
+          <h2 className="card-title">Share Your Resources</h2>
+          <p className="card-subtitle">
+            Choose what you want to share — your submission appears after Admin review.
+          </p>
+        </div>
+
+        <ResourceForm
+          isAdmin={false}
+          initialKind={selectedCategory || 'note'}
+          defaultDept={initialSubmitDept || selectedDept || 'YE'}
+          defaultLT={initialSubmitLT || selectedLT || 'L1-T1'}
+          defaultSubject={selectedSubject || ''}
+          defaultLink={initialSubmitLink || ''}
+          onSubmitItem={(newItem) => {
+            onSubmitPending(newItem);
+            closeSubmitModal();
+            setSubmitSuccess(
+              `Thanks! "${newItem.title}" has been sent to the Admin queue for review.`
+            );
+            setTimeout(() => setSubmitSuccess(''), 6000);
+          }}
+        />
+      </section>
+    );
+  }
 
   return (
     <div>
@@ -861,49 +914,6 @@ export default function StudentPortal({
             </div>
           )}
         </section>
-      )}
-
-      {/* Share Your Resources Modal */}
-      {showSubmitModal && (
-        <div
-          className="modal-backdrop"
-          onClick={closeSubmitModal}
-        >
-          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h3 className="card-title">Share Your Resources</h3>
-                <p className="card-subtitle">
-                  Choose what you want to share — your submission appears after Admin review.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={closeSubmitModal}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <ResourceForm
-              isAdmin={false}
-              initialKind={selectedCategory || 'note'}
-              defaultDept={initialSubmitDept || selectedDept || 'YE'}
-              defaultLT={initialSubmitLT || selectedLT || 'L1-T1'}
-              defaultSubject={selectedSubject || ''}
-              defaultLink={initialSubmitLink || ''}
-              onSubmitItem={(newItem) => {
-                onSubmitPending(newItem);
-                closeSubmitModal();
-                setSubmitSuccess(
-                  `Thanks! "${newItem.title}" has been sent to the Admin queue for review.`
-                );
-                setTimeout(() => setSubmitSuccess(''), 6000);
-              }}
-            />
-          </div>
-        </div>
       )}
     </div>
   );

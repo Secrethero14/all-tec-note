@@ -313,6 +313,20 @@ export default function ResourceForm({
     setSolvedUpTo('');
   };
 
+  const handleKindChange = (newKind) => {
+    setKind(newKind);
+    setDept(defaultDept);
+    setLevelTerm(defaultLT);
+    setSubject('');
+    setTitle('');
+    setLink('');
+    setSolvedUpTo('');
+    setIsAllTec(false);
+    setCtNumber('CT-1');
+    setSolveFormat(SOLVE_FORMATS[0]);
+    setSourceType('telegram');
+  };
+
   return (
     <form onSubmit={handleSubmit}>
       {!lockKind && (
@@ -324,7 +338,7 @@ export default function ResourceForm({
                 key={cat.id}
                 type="button"
                 className={`source-tab ${kind === cat.id ? 'active' : ''}`}
-                onClick={() => setKind(cat.id)}
+                onClick={() => handleKindChange(cat.id)}
               >
                 <Icon size={14} />
                 {cat.label}
