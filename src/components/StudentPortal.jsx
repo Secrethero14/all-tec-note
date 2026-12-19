@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -69,6 +69,31 @@ export function itemMatchesDept(item, kind, dept) {
   return item.dept === dept;
 }
 
+function readPortalFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const cat = RESOURCE_CATEGORIES.some((c) => c.id === params.get('cat'))
+    ? params.get('cat')
+    : null;
+  const dept = DEPARTMENTS.some((d) => d.id === params.get('dept'))
+    ? params.get('dept')
+    : null;
+  const lt = LEVEL_TERMS.includes(params.get('lt')) ? params.get('lt') : null;
+  const sub = params.get('sub') || null;
+  const share = params.get('share') === '1' || Boolean(params.get('link'));
+  return { cat, dept, lt, sub, share };
+}
+
+function buildPortalUrl({ cat, dept, lt, sub, share }) {
+  const params = new URLSearchParams();
+  if (cat) params.set('cat', cat);
+  if (dept) params.set('dept', dept);
+  if (lt) params.set('lt', lt);
+  if (sub) params.set('sub', sub);
+  if (share) params.set('share', '1');
+  const qs = params.toString();
+  return qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+}
+
 export default function StudentPortal({
   items,
   viewedIds,
@@ -82,11 +107,20 @@ export default function StudentPortal({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Step-by-step Card-inside-Card state
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [selectedDept, setSelectedDept] = useState(null);
-  const [selectedLT, setSelectedLT] = useState(null);
-  const [selectedSubject, setSelectedSubject] = useState(null);
+  // Step-by-step Card-inside-Card state (synced with browser history for mobile Back button)
+  const initialRoute = useMemo(() => readPortalFromUrl(), []);
+  const [selectedCategory, setSelectedCategory] = useState(
+    initialSubmitLink ? null : initialRoute.cat
+  );
+  const [selectedDept, setSelectedDept] = useState(
+    initialSubmitLink ? null : initialRoute.dept
+  );
+  const [selectedLT, setSelectedLT] = useState(
+    initialSubmitLink ? null : initialRoute.lt
+  );
+  const [selectedSubject, setSelectedSubject] = useState(
+    initialSubmitLink ? null : initialRoute.sub
+  );
 
   // Filters inside Subject view
   const [campusFilter, setCampusFilter] = useState('ALL');
@@ -94,8 +128,55 @@ export default function StudentPortal({
   const [ctFilter, setCtFilter] = useState('ALL');
   const [solveFormatFilter, setSolveFormatFilter] = useState('ALL');
 
-  const [showSubmitModal, setShowSubmitModal] = useState(Boolean(initialSubmitLink));
+  const [showSubmitModal, setShowSubmitModal] = useState(
+    Boolean(initialSubmitLink) || initialRoute.share
+  );
   const [submitSuccess, setSubmitSuccess] = useState('');
+
+  const resetFilters = useCallback(() => {
+    setCampusFilter('ALL');
+    setSessionFilter('ALL');
+    setCtFilter('ALL');
+    setSolveFormatFilter('ALL');
+  }, []);
+
+  const navigateTo = useCallback(
+    (next) => {
+      const state = {
+        cat: next.cat ?? null,
+        dept: next.dept ?? null,
+        lt: next.lt ?? null,
+        sub: next.sub ?? null,
+        share: Boolean(next.share),
+        isPortalStep: true,
+      };
+      window.history.pushState(state, '', buildPortalUrl(state));
+      setSelectedCategory(state.cat);
+      setSelectedDept(state.dept);
+      setSelectedLT(state.lt);
+      setSelectedSubject(state.sub);
+      setShowSubmitModal(state.share);
+      resetFilters();
+    },
+    [resetFilters]
+  );
+
+  // Handle mobile hardware/gesture Back button & browser Back/Forward
+  useEffect(() => {
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('admin') === '1') return;
+      const route = readPortalFromUrl();
+      setSelectedCategory(route.cat);
+      setSelectedDept(route.dept);
+      setSelectedLT(route.lt);
+      setSelectedSubject(route.sub);
+      setShowSubmitModal(route.share);
+      resetFilters();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [resetFilters]);
 
   // Live Subject Search across all 4 departments
   const searchResults = useMemo(() => {
@@ -115,18 +196,14 @@ export default function StudentPortal({
   }, [searchQuery]);
 
   const handleSelectSearchResult = (res) => {
-    setSelectedCategory(selectedCategory || 'note');
-    setSelectedDept(res.dept);
-    setSelectedLT(res.levelTerm);
-    setSelectedSubject(res.subject);
+    navigateTo({
+      cat: selectedCategory || 'note',
+      dept: res.dept,
+      lt: res.levelTerm,
+      sub: res.subject,
+      share: false,
+    });
     setSearchQuery('');
-  };
-
-  const resetFilters = () => {
-    setCampusFilter('ALL');
-    setSessionFilter('ALL');
-    setCtFilter('ALL');
-    setSolveFormatFilter('ALL');
   };
 
   const activeCategoryObj = useMemo(
@@ -216,16 +293,35 @@ export default function StudentPortal({
   ]);
 
   const handleBackOneStep = () => {
-    if (selectedSubject) {
-      setSelectedSubject(null);
-      resetFilters();
-    } else if (selectedLT) {
-      setSelectedLT(null);
-    } else if (selectedDept) {
-      setSelectedDept(null);
-    } else if (selectedCategory) {
-      setSelectedCategory(null);
+    if (window.history.state?.isPortalStep) {
+      window.history.back();
+      return;
     }
+    if (selectedSubject) {
+      navigateTo({ cat: selectedCategory, dept: selectedDept, lt: selectedLT });
+    } else if (selectedLT) {
+      navigateTo({ cat: selectedCategory, dept: selectedDept });
+    } else if (selectedDept) {
+      navigateTo({ cat: selectedCategory });
+    } else if (selectedCategory) {
+      navigateTo({});
+    }
+  };
+
+  const closeSubmitModal = () => {
+    if (window.history.state?.isPortalStep && window.history.state?.share) {
+      window.history.back();
+      return;
+    }
+    const clean = {
+      cat: selectedCategory,
+      dept: selectedDept,
+      lt: selectedLT,
+      sub: selectedSubject,
+      share: false,
+    };
+    window.history.replaceState(clean, '', buildPortalUrl(clean));
+    setShowSubmitModal(false);
   };
 
   return (
@@ -242,7 +338,15 @@ export default function StudentPortal({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => setShowSubmitModal(true)}
+            onClick={() =>
+              navigateTo({
+                cat: selectedCategory,
+                dept: selectedDept,
+                lt: selectedLT,
+                sub: selectedSubject,
+                share: true,
+              })
+            }
           >
             <Plus size={16} />
             Share Your Resources
@@ -300,11 +404,7 @@ export default function StudentPortal({
                 type="button"
                 className="category-card"
                 onClick={() => {
-                  setSelectedCategory(cat.id);
-                  setSelectedDept(null);
-                  setSelectedLT(null);
-                  setSelectedSubject(null);
-                  resetFilters();
+                  navigateTo({ cat: cat.id });
                 }}
               >
                 <div className="category-icon">
@@ -330,13 +430,7 @@ export default function StudentPortal({
               <button
                 type="button"
                 className="breadcrumb-link"
-                onClick={() => {
-                  setSelectedCategory(null);
-                  setSelectedDept(null);
-                  setSelectedLT(null);
-                  setSelectedSubject(null);
-                  resetFilters();
-                }}
+                onClick={() => navigateTo({})}
               >
                 Home
               </button>
@@ -349,12 +443,7 @@ export default function StudentPortal({
                     ? { border: 'none', background: 'transparent' }
                     : undefined
                 }
-                onClick={() => {
-                  setSelectedDept(null);
-                  setSelectedLT(null);
-                  setSelectedSubject(null);
-                  resetFilters();
-                }}
+                onClick={() => navigateTo({ cat: selectedCategory })}
               >
                 {activeCategoryObj?.label}
               </button>
@@ -369,11 +458,9 @@ export default function StudentPortal({
                         ? { border: 'none', background: 'transparent' }
                         : undefined
                     }
-                    onClick={() => {
-                      setSelectedLT(null);
-                      setSelectedSubject(null);
-                      resetFilters();
-                    }}
+                    onClick={() =>
+                      navigateTo({ cat: selectedCategory, dept: selectedDept })
+                    }
                   >
                     {activeDeptObj.short}
                   </button>
@@ -390,10 +477,13 @@ export default function StudentPortal({
                         ? { border: 'none', background: 'transparent' }
                         : undefined
                     }
-                    onClick={() => {
-                      setSelectedSubject(null);
-                      resetFilters();
-                    }}
+                    onClick={() =>
+                      navigateTo({
+                        cat: selectedCategory,
+                        dept: selectedDept,
+                        lt: selectedLT,
+                      })
+                    }
                   >
                     {selectedLT}
                   </button>
@@ -438,7 +528,9 @@ export default function StudentPortal({
                       key={d.id}
                       type="button"
                       className="dept-card"
-                      onClick={() => setSelectedDept(d.id)}
+                      onClick={() =>
+                        navigateTo({ cat: selectedCategory, dept: d.id })
+                      }
                     >
                       <div className="dept-card-code">{d.short}</div>
                       <div className="dept-card-name">{d.name}</div>
@@ -472,7 +564,13 @@ export default function StudentPortal({
                       key={lt}
                       type="button"
                       className="lt-card"
-                      onClick={() => setSelectedLT(lt)}
+                      onClick={() =>
+                        navigateTo({
+                          cat: selectedCategory,
+                          dept: selectedDept,
+                          lt,
+                        })
+                      }
                     >
                       <h4>{lt}</h4>
                       <span>
@@ -511,7 +609,14 @@ export default function StudentPortal({
                       key={sub}
                       type="button"
                       className="subject-card"
-                      onClick={() => setSelectedSubject(sub)}
+                      onClick={() =>
+                        navigateTo({
+                          cat: selectedCategory,
+                          dept: selectedDept,
+                          lt: selectedLT,
+                          sub,
+                        })
+                      }
                     >
                       <h4>{formatSubjectLabel(sub)}</h4>
                       <div className="subject-meta">
@@ -552,8 +657,12 @@ export default function StudentPortal({
                         selectedCategory === cat.id ? 'active' : ''
                       }`}
                       onClick={() => {
-                        setSelectedCategory(cat.id);
-                        resetFilters();
+                        navigateTo({
+                          cat: cat.id,
+                          dept: selectedDept,
+                          lt: selectedLT,
+                          sub: selectedSubject,
+                        });
                       }}
                     >
                       <Icon size={14} />
@@ -758,7 +867,7 @@ export default function StudentPortal({
       {showSubmitModal && (
         <div
           className="modal-backdrop"
-          onClick={() => setShowSubmitModal(false)}
+          onClick={closeSubmitModal}
         >
           <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
@@ -771,7 +880,7 @@ export default function StudentPortal({
               <button
                 type="button"
                 className="modal-close"
-                onClick={() => setShowSubmitModal(false)}
+                onClick={closeSubmitModal}
               >
                 <X size={18} />
               </button>
@@ -786,7 +895,7 @@ export default function StudentPortal({
               defaultLink={initialSubmitLink || ''}
               onSubmitItem={(newItem) => {
                 onSubmitPending(newItem);
-                setShowSubmitModal(false);
+                closeSubmitModal();
                 setSubmitSuccess(
                   `Thanks! "${newItem.title}" has been sent to the Admin queue for review.`
                 );

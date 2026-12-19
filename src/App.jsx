@@ -204,6 +204,27 @@ export default function App() {
   const [adminSuccessMsg, setAdminSuccessMsg] = useState('');
 
   useEffect(() => {
+    const onPopState = () => {
+      const p = new URLSearchParams(window.location.search);
+      const isAdm =
+        window.location.pathname.startsWith('/admin') || p.get('admin') === '1';
+      setMode(isAdm ? 'admin' : 'student');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const switchMode = (nextMode) => {
+    if (nextMode === 'admin') {
+      window.history.pushState({ admin: true }, '', '?admin=1');
+      setMode('admin');
+    } else {
+      window.history.pushState({}, '', window.location.pathname);
+      setMode('student');
+    }
+  };
+
+  useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
@@ -295,7 +316,7 @@ export default function App() {
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              onClick={() => setMode('admin')}
+              onClick={() => switchMode('admin')}
             >
               <ShieldCheck size={15} />
               Admin Panel
@@ -335,7 +356,7 @@ export default function App() {
               <button
                 type="button"
                 className="nav-tab"
-                onClick={() => setMode('student')}
+                onClick={() => switchMode('student')}
               >
                 <BookOpen size={16} />
                 Student View
