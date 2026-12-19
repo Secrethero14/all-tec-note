@@ -18,6 +18,7 @@ import {
   DEPARTMENTS,
   LEVEL_TERMS,
   getSubjectOccurrences,
+  getSubjectsByLevelTerm,
 } from '../data/curriculum';
 
 function TwoEyesIcon({ size = 17 }) {
@@ -426,6 +427,16 @@ export default function StudentPortal({
   );
 }
 
+function isPrivateTelegramLink(url) {
+  const lower = url.trim().toLowerCase();
+  return (
+    lower.includes('t.me/c/') ||
+    lower.includes('telegram.me/c/') ||
+    lower.includes('t.me/+') ||
+    lower.includes('telegram.me/+')
+  );
+}
+
 function StudentSubmitModal({
   defaultDept,
   defaultLT,
@@ -438,10 +449,14 @@ function StudentSubmitModal({
   const [dept, setDept] = useState(defaultDept);
   const [levelTerm, setLevelTerm] = useState(defaultLT);
 
-  const availableSubjects = useMemo(
-    () => CURRICULUM[dept]?.[levelTerm] || [],
-    [dept, levelTerm]
-  );
+  // For Note: subjects in selected Level-Term across all 4 depts
+  // For CT: subjects in selected Dept + Level-Term
+  const availableSubjects = useMemo(() => {
+    if (kind === 'note') {
+      return getSubjectsByLevelTerm(levelTerm);
+    }
+    return CURRICULUM[dept]?.[levelTerm] || [];
+  }, [kind, dept, levelTerm]);
 
   const [subject, setSubject] = useState(
     availableSubjects.includes(defaultSubject)
@@ -460,13 +475,21 @@ function StudentSubmitModal({
     [subject]
   );
 
-  const [selectedTargets, setSelectedTargets] = useState([
-    `${dept}::${levelTerm}`,
-  ]);
+  // Default checked targets: all occurrences that match the selected levelTerm (or first occurrence)
+  const [selectedTargets, setSelectedTargets] = useState([]);
 
   useEffect(() => {
-    setSelectedTargets([`${dept}::${levelTerm}`]);
-  }, [dept, levelTerm, subject]);
+    if (occurrences.length === 0) {
+      setSelectedTargets([]);
+      return;
+    }
+    const matching = occurrences
+      .filter((o) => o.levelTerm === levelTerm)
+      .map(targetKey);
+    setSelectedTargets(
+      matching.length > 0 ? matching : [targetKey(occurrences[0])]
+    );
+  }, [levelTerm, subject, occurrences]);
 
   const [campusId, setCampusId] = useState('PTEC');
   const [isAllTec, setIsAllTec] = useState(false);
@@ -497,6 +520,11 @@ function StudentSubmitModal({
   const [link, setLink] = useState(defaultLink);
   const [title, setTitle] = useState('');
   const [uploaderName, setUploaderName] = useState('');
+  const [uploaderSession, setUploaderSession] = useState('');
+  const [uploaderLT, setUploaderLT] = useState('');
+
+  const privateLinkDetected =
+    sourceType === 'telegram' && isPrivateTelegramLink(link);
 
   const toggleTarget = (occ) => {
     const key = targetKey(occ);
@@ -512,19 +540,33 @@ function StudentSubmitModal({
   const handleSelectAllTargets = () => {
     const allKeys = occurrences.map(targetKey);
     const allSelected = allKeys.every((k) => selectedTargets.includes(k));
-    setSelectedTargets(allSelected ? [`${dept}::${levelTerm}`] : allKeys);
+    if (allSelected) {
+      const matching = occurrences
+        .filter((o) => o.levelTerm === levelTerm)
+        .map(targetKey);
+      setSelectedTargets(
+        matching.length > 0 ? matching : [targetKey(occurrences[0])]
+      );
+    } else {
+      setSelectedTargets(allKeys);
+    }
   };
 
   const botUsername = (
     import.meta.env.VITE_BOT_USERNAME || 'TECNotesArchiveBot'
   ).replace(/^@/, '');
-  const telegramDeepLink = `https://t.me/${botUsername}?start=${dept}_${levelTerm.replace('-', '_')}`;
+  const botStartParam =
+    kind === 'note'
+      ? `${occurrences[0]?.dept || 'YE'}_${levelTerm.replace('-', '_')}`
+      : `${dept}_${levelTerm.replace('-', '_')}`;
+  const telegramDeepLink = `https://t.me/${botUsername}?start=${botStartParam}`;
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
-    if (!link.trim()) return;
+    if (!link.trim() || privateLinkDetected) return;
 
-    const campusLabel = isAllTec ? 'All TEC' : selectedCampus.name;
+    const campusLabel =
+      kind === 'ct' && isAllTec ? 'All TEC' : selectedCampus.name;
     const finalTitle =
       kind === 'ct'
         ? `${subject} • ${ctNumber} (${session})`
@@ -538,11 +580,27 @@ function StudentSubmitModal({
           })
         : [{ dept, levelTerm }];
 
+    const primaryDept =
+      kind === 'note' ? resolvedTargets[0]?.dept || 'YE' : dept;
+    const primaryLT =
+      kind === 'note' ? resolvedTargets[0]?.levelTerm || levelTerm : levelTerm;
+
+    const uploaderExtra = [uploaderSession, uploaderLT]
+      .filter(Boolean)
+      .join(' • ');
+    const finalUploader = uploaderName.trim()
+      ? uploaderExtra
+        ? `${uploaderName.trim()} (${uploaderExtra})`
+        : uploaderName.trim()
+      : uploaderExtra
+      ? `Student (${uploaderExtra})`
+      : 'Student';
+
     onSubmit({
       id: `item-${Date.now()}`,
       kind,
-      dept,
-      levelTerm,
+      dept: primaryDept,
+      levelTerm: primaryLT,
       subject,
       title: finalTitle,
       sourceType,
@@ -550,7 +608,7 @@ function StudentSubmitModal({
       campus: campusLabel,
       session: kind === 'ct' ? session : undefined,
       ctNumber: kind === 'ct' ? ctNumber : undefined,
-      uploader: uploaderName.trim() || 'Student',
+      uploader: finalUploader,
       targets: resolvedTargets,
       status: 'pending',
       views: 0,
@@ -594,122 +652,139 @@ function StudentSubmitModal({
         </div>
 
         <form onSubmit={handleFormSubmit}>
-          <div className="form-grid">
-            <div className="form-group">
-              <label>Department</label>
-              <select
-                className="form-control"
-                value={dept}
-                onChange={(e) => setDept(e.target.value)}
-              >
-                {DEPARTMENTS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.short} — {d.name}
-                  </option>
-                ))}
-              </select>
+          {/* Section 1: Subject & Target */}
+          <div className="form-section">
+            <div className="form-section-title">
+              1. {kind === 'note' ? 'Select Subject & Target' : 'Select Question Details'}
             </div>
 
-            <div className="form-group">
-              <label>Level &amp; Term</label>
-              <select
-                className="form-control"
-                value={levelTerm}
-                onChange={(e) => setLevelTerm(e.target.value)}
-              >
-                {LEVEL_TERMS.map((lt) => (
-                  <option key={lt} value={lt}>
-                    {lt}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Subject</label>
-              <select
-                className="form-control"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-              >
-                {availableSubjects.map((sub) => (
-                  <option key={sub} value={sub}>
-                    {sub}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {kind === 'note' && occurrences.length > 1 && (
-            <div className="shared-box">
-              <div className="shared-box-header">
-                <h4>
-                  <Layers size={15} color="#2563eb" />
-                  Applicable Departments &amp; Terms:
-                </h4>
-              </div>
-              <div className="checkbox-list">
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={occurrences.every((o) =>
-                      selectedTargets.includes(targetKey(o))
-                    )}
-                    onChange={handleSelectAllTargets}
-                  />
-                  <span>Select All (সবার জন্য)</span>
-                </label>
-                {occurrences.map((occ) => {
-                  const key = targetKey(occ);
-                  const checked = selectedTargets.includes(key);
-                  const deptObj = DEPARTMENTS.find((d) => d.id === occ.dept);
-                  return (
-                    <label key={key} className="checkbox-row">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleTarget(occ)}
-                      />
-                      <span>
-                        {deptObj?.name || occ.dept} ({occ.dept} &bull; {occ.levelTerm})
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="form-grid">
-            <div className="form-group">
-              <label>Campus</label>
+            <div className="form-grid">
               {kind === 'ct' && (
-                <label className="checkbox-row" style={{ padding: '4px 2px', marginBottom: 4 }}>
-                  <input
-                    type="checkbox"
-                    checked={isAllTec}
-                    onChange={(e) => setIsAllTec(e.target.checked)}
-                  />
-                  <span>All TEC (সব ক্যাম্পাস একসাথে)</span>
-                </label>
+                <div className="form-group">
+                  <label>Department</label>
+                  <select
+                    className="form-control"
+                    value={dept}
+                    onChange={(e) => setDept(e.target.value)}
+                  >
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.short} — {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
-              <select
-                className="form-control"
-                value={campusId}
-                disabled={kind === 'ct' && isAllTec}
-                onChange={(e) => setCampusId(e.target.value)}
-              >
-                {CAMPUSES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+
+              <div className="form-group">
+                <label>Level &amp; Term</label>
+                <select
+                  className="form-control"
+                  value={levelTerm}
+                  onChange={(e) => setLevelTerm(e.target.value)}
+                >
+                  {LEVEL_TERMS.map((lt) => (
+                    <option key={lt} value={lt}>
+                      {lt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Subject</label>
+                <select
+                  className="form-control"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                >
+                  {availableSubjects.map((sub) => (
+                    <option key={sub} value={sub}>
+                      {sub}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            {kind === 'ct' ? (
-              <>
+            {kind === 'note' && occurrences.length > 1 && (
+              <div className="shared-box" style={{ marginBottom: 14 }}>
+                <div className="shared-box-header">
+                  <h4>
+                    <Layers size={15} color="#2563eb" />
+                    এই নোটটি কোন কোন ডিপার্টমেন্ট ও টার্মের জন্য উপযোগী?
+                  </h4>
+                </div>
+                <div className="checkbox-list">
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={occurrences.every((o) =>
+                        selectedTargets.includes(targetKey(o))
+                      )}
+                      onChange={handleSelectAllTargets}
+                    />
+                    <span>Select All (সবার জন্য উপযোগী)</span>
+                  </label>
+                  {occurrences.map((occ) => {
+                    const key = targetKey(occ);
+                    const checked = selectedTargets.includes(key);
+                    const deptObj = DEPARTMENTS.find((d) => d.id === occ.dept);
+                    return (
+                      <label key={key} className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleTarget(occ)}
+                        />
+                        <span>
+                          {deptObj?.name || occ.dept} ({occ.dept} &bull; {occ.levelTerm})
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {kind === 'note' ? (
+              <div className="form-group">
+                <label>Title (নোটটি কতটুকু কভার করেছে?)</label>
+                <input
+                  type="text"
+                  required
+                  className="form-control"
+                  placeholder={`e.g. ${subject} Chapter 1-3 Handnote`}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </div>
+            ) : (
+              <div className="form-grid" style={{ marginBottom: 0 }}>
+                <div className="form-group">
+                  <label>Question Campus</label>
+                  <label className="checkbox-row" style={{ padding: '4px 2px', marginBottom: 4 }}>
+                    <input
+                      type="checkbox"
+                      checked={isAllTec}
+                      onChange={(e) => setIsAllTec(e.target.checked)}
+                    />
+                    <span>All TEC (সব ক্যাম্পাস একসাথে)</span>
+                  </label>
+                  <select
+                    className="form-control"
+                    value={campusId}
+                    disabled={isAllTec}
+                    onChange={(e) => setCampusId(e.target.value)}
+                  >
+                    {CAMPUSES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="form-group">
                   <label>Session</label>
                   <select
@@ -737,24 +812,14 @@ function StudentSubmitModal({
                     <option value="CT-1 & CT-2">CT-1 &amp; CT-2 (Combined)</option>
                   </select>
                 </div>
-              </>
-            ) : (
-              <div className="form-group">
-                <label>Title (What does this note cover?)</label>
-                <input
-                  type="text"
-                  required
-                  className="form-control"
-                  placeholder={`e.g. ${subject} Chapter 1-3 Handnote`}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
               </div>
             )}
           </div>
 
-          <div className="form-group" style={{ marginBottom: 16 }}>
-            <label>Resource Link Source</label>
+          {/* Section 2: Resource Link & Instructions */}
+          <div className="form-section">
+            <div className="form-section-title">2. Add File Link</div>
+
             <div className="source-tabs">
               <button
                 type="button"
@@ -762,7 +827,7 @@ function StudentSubmitModal({
                 onClick={() => setSourceType('telegram')}
               >
                 <Send size={14} />
-                Telegram Bot Link
+                Telegram Link
               </button>
               <button
                 type="button"
@@ -774,21 +839,11 @@ function StudentSubmitModal({
               </button>
             </div>
 
-            <input
-              type="url"
-              required
-              className="form-control"
-              placeholder={
-                sourceType === 'telegram'
-                  ? 'https://t.me/TECNotesArchive/123'
-                  : 'https://drive.google.com/file/d/...'
-              }
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-            />
-
             {sourceType === 'telegram' ? (
-              <div className="bot-row">
+              <div style={{ marginBottom: 10 }}>
+                <p className="helper-note" style={{ marginTop: 0, marginBottom: 8 }}>
+                  আপনার ফাইলটি (PDF, PPTX বা ছবি) আমাদের টেলিগ্রাম বটে পাঠান বা ফরওয়ার্ড করুন। বট আপনাকে একটি পাবলিক লিংক দেবে—সেই লিংকটি কপি করে নিচে বসান। (অথবা যেকোনো পাবলিক চ্যানেল/গ্রুপের লিংকও সরাসরি বসাতে পারেন।)
+                </p>
                 <a
                   href={telegramDeepLink}
                   target="_blank"
@@ -796,38 +851,117 @@ function StudentSubmitModal({
                   className="btn btn-outline btn-sm"
                 >
                   <Send size={14} />
-                  Open Telegram Bot ({dept} {levelTerm})
+                  Open Telegram Bot
                   <ExternalLink size={12} />
                 </a>
-                <span className="helper-note" style={{ marginTop: 0 }}>
-                  Send your PDF, PPTX, or photo to the bot &amp; paste the live link here.
-                </span>
               </div>
             ) : (
-              <div className="helper-note warning">
-                Drive লিঙ্ক দেওয়ার আগে অবশ্যই শেয়ারিং সেটিংস &ldquo;Anyone with the link (Viewer)&rdquo; করে দেবেন।
+              <div className="helper-note warning" style={{ marginTop: 0, marginBottom: 10 }}>
+                Google Drive-এ ফাইল আপলোড করে &ldquo;Anyone with the link (Viewer)&rdquo; দিয়ে লিংকটি নিচে পেস্ট করুন, নাহলে অন্যরা নোট খুলতে পারবে না।
+              </div>
+            )}
+
+            <input
+              type="url"
+              required
+              className="form-control"
+              placeholder={
+                sourceType === 'telegram'
+                  ? 'লিংক পেস্ট করুন (e.g. https://t.me/alltecnote/12)'
+                  : 'Drive লিংক পেস্ট করুন (e.g. https://drive.google.com/...)'
+              }
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+            />
+
+            {privateLinkDetected && (
+              <div className="alert-danger">
+                আপনি যে লিংকটি পেস্ট করেছেন সেটি একটি প্রাইভেট চ্যানেল বা গ্রুপের লিংক (<code>t.me/c/...</code>), তাই এটি এখানে গ্রহণ করা যাবে না! দয়া করে ফাইলটি আমাদের টেলিগ্রাম বটে পাঠান বা ফরওয়ার্ড করুন, তারপর বটের দেওয়া পাবলিক লিংকটি এখানে বসান।
               </div>
             )}
           </div>
 
-          <div className="form-grid" style={{ alignItems: 'end', marginBottom: 0 }}>
-            <div className="form-group">
-              <label>Your Name (Optional)</label>
-              <input
-                type="text"
-                className="form-control"
-                value={uploaderName}
-                onChange={(e) => setUploaderName(e.target.value)}
-                placeholder="e.g. Rahim (PTEC)"
-              />
-            </div>
+          {/* Section 3: Uploader Identity */}
+          <div className="form-section" style={{ marginBottom: 16 }}>
+            <div className="form-section-title">3. Your Info</div>
 
-            <div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                Submit for Review
-              </button>
+            <div className="form-grid" style={{ marginBottom: 0 }}>
+              <div className="form-group">
+                <label>Your Name (Optional)</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={uploaderName}
+                  onChange={(e) => setUploaderName(e.target.value)}
+                  placeholder="e.g. Rahim"
+                />
+              </div>
+
+              {kind === 'note' && (
+                <>
+                  <div className="form-group">
+                    <label>Your Campus</label>
+                    <select
+                      className="form-control"
+                      value={campusId}
+                      onChange={(e) => setCampusId(e.target.value)}
+                    >
+                      {CAMPUSES.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Your Session / Batch (Optional)</label>
+                    <select
+                      className="form-control"
+                      value={uploaderSession}
+                      onChange={(e) => setUploaderSession(e.target.value)}
+                    >
+                      <option value="">Select Session</option>
+                      {selectedCampus.sessions.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Your Level &amp; Term (Optional)</label>
+                    <select
+                      className="form-control"
+                      value={uploaderLT}
+                      onChange={(e) => setUploaderLT(e.target.value)}
+                    >
+                      <option value="">Select Level-Term</option>
+                      {LEVEL_TERMS.map((lt) => (
+                        <option key={lt} value={lt}>
+                          {lt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
             </div>
           </div>
+
+          <button
+            type="submit"
+            disabled={privateLinkDetected}
+            className="btn btn-primary"
+            style={{
+              width: '100%',
+              opacity: privateLinkDetected ? 0.5 : 1,
+              cursor: privateLinkDetected ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Submit for Review
+          </button>
         </form>
       </div>
     </div>

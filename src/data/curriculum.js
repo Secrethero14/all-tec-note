@@ -312,3 +312,16 @@ export function getAllUniqueSubjects() {
   }
   return Array.from(set).sort();
 }
+
+/**
+ * Returns all unique subjects taught in a given Level-Term across all 4 departments.
+ */
+export function getSubjectsByLevelTerm(levelTerm) {
+  const set = new Set();
+  for (const dept of DEPARTMENTS) {
+    for (const sub of CURRICULUM[dept.id]?.[levelTerm] || []) {
+      set.add(sub);
+    }
+  }
+  return Array.from(set).sort();
+}
