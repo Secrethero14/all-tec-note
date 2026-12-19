@@ -453,11 +453,18 @@ function UploadPanel({ kind, onAdd }) {
   const occurrences = useMemo(() => {
     if (!subject) return [];
     if (kind === 'ct' && subject === 'All Subjects') {
-      return DEPARTMENTS.map((d) => ({ dept: d.id, levelTerm }));
+      const currentSubs = CURRICULUM[dept]?.[levelTerm] || [];
+      return DEPARTMENTS.filter(
+        (d) =>
+          d.id === dept ||
+          (CURRICULUM[d.id]?.[levelTerm] || []).some((s) =>
+            currentSubs.includes(s)
+          )
+      ).map((d) => ({ dept: d.id, levelTerm }));
     }
     const all = getSubjectOccurrences(subject);
     return kind === 'ct' ? all.filter((o) => o.levelTerm === levelTerm) : all;
-  }, [subject, kind, levelTerm]);
+  }, [subject, kind, dept, levelTerm]);
 
   // Selected target dept+term pairs for shared notes or same-term shared CTs
   const [selectedTargets, setSelectedTargets] = useState([

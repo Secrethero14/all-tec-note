@@ -483,19 +483,26 @@ function StudentSubmitModal({
 
   // For Note: all occurrences across all terms
   // For CT:
-  //   - If All Subjects: all 4 departments in the selected Level-Term
+  //   - If All Subjects: only departments that share at least 1 subject with (dept, levelTerm) in the SAME levelTerm
   //   - Otherwise: ONLY occurrences in the EXACT SAME Level-Term
   const occurrences = useMemo(() => {
     if (!subject) return [];
     if (kind === 'ct' && subject === 'All Subjects') {
-      return DEPARTMENTS.map((d) => ({ dept: d.id, levelTerm }));
+      const currentSubs = CURRICULUM[dept]?.[levelTerm] || [];
+      return DEPARTMENTS.filter(
+        (d) =>
+          d.id === dept ||
+          (CURRICULUM[d.id]?.[levelTerm] || []).some((s) =>
+            currentSubs.includes(s)
+          )
+      ).map((d) => ({ dept: d.id, levelTerm }));
     }
     const all = getSubjectOccurrences(subject);
     if (kind === 'ct') {
       return all.filter((o) => o.levelTerm === levelTerm);
     }
     return all;
-  }, [subject, kind, levelTerm]);
+  }, [subject, kind, dept, levelTerm]);
 
   // Default checked targets: all occurrences that match the selected levelTerm (or first occurrence)
   const [selectedTargets, setSelectedTargets] = useState([]);
