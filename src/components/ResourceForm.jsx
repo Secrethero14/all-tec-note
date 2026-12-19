@@ -184,6 +184,7 @@ export default function ResourceForm({
   }, [availableSessions, session]);
 
   const [ctNumber, setCtNumber] = useState('');
+  const [noteScope, setNoteScope] = useState('');
   const [solveFormat, setSolveFormat] = useState('');
   const [solvedUpTo, setSolvedUpTo] = useState('');
 
@@ -251,6 +252,7 @@ export default function ResourceForm({
     setIsAllTec(false);
     setSession('');
     setCtNumber('');
+    setNoteScope('');
     setSolveFormat('');
     setSolvedUpTo('');
     setTitle('');
@@ -312,6 +314,10 @@ export default function ResourceForm({
       }
       if ((kind === 'ct' || kind === 'ct_solve') && !ctNumber) {
         setValidationError('দয়া করে CT Number সিলেক্ট করুন।');
+        return;
+      }
+      if (kind === 'note' && !noteScope) {
+        setValidationError('দয়া করে Note Type (Full Subject নাকি Chapter / Topic) সিলেক্ট করুন।');
         return;
       }
       if (kind === 'pyq_solve' && !solveFormat) {
@@ -386,6 +392,7 @@ export default function ResourceForm({
         (kind === 'ct' || kind === 'ct_solve') && ctNumber
           ? ctNumber
           : undefined,
+      noteScope: kind === 'note' && noteScope ? noteScope : undefined,
       solveFormat: kind === 'pyq_solve' && solveFormat ? solveFormat : undefined,
       solvedUpTo:
         kind === 'pyq_solve' && solvedUpTo.trim()
@@ -571,16 +578,40 @@ export default function ResourceForm({
 
         {/* Category-specific fields */}
         {kind === 'note' && (
-          <div className="form-group">
-            <label>Title (নোটটি কতটুকু কভার করেছে?)</label>
-            <input
-              type="text"
-              required
-              className="form-control"
-              placeholder="e.g. Chapter 1-3 Handnote"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
+          <div className="form-grid" style={{ marginBottom: 0 }}>
+            <div className="form-group">
+              <label>Note Type {isAdmin ? '(Optional)' : ''}</label>
+              <select
+                required={!isAdmin}
+                className="form-control"
+                value={noteScope}
+                onChange={(e) => setNoteScope(e.target.value)}
+              >
+                <option value="">
+                  {isAdmin ? 'Optional' : 'Tap to select Note Type'}
+                </option>
+                <option value="Full Subject Note">Full Subject Note</option>
+                <option value="Chapter / Topic Note">Chapter / Topic Note</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>
+                Title ({noteScope === 'Chapter / Topic Note' ? 'কোন চ্যাপ্টার বা টপিক?' : 'নোটটি কতটুকু কভার করেছে?'})
+              </label>
+              <input
+                type="text"
+                required
+                className="form-control"
+                placeholder={
+                  noteScope === 'Chapter / Topic Note'
+                    ? 'e.g. Chapter 2: Demand & Supply'
+                    : 'e.g. Full Syllabus Handnote'
+                }
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
           </div>
         )}
 

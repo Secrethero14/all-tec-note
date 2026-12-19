@@ -155,6 +155,7 @@ export default function StudentPortal({
   const [campusFilter, setCampusFilter] = useState('ALL');
   const [sessionFilter, setSessionFilter] = useState('ALL');
   const [ctFilter, setCtFilter] = useState('ALL');
+  const [noteScopeFilter, setNoteScopeFilter] = useState('ALL');
   const [solveFormatFilter, setSolveFormatFilter] = useState('ALL');
 
   const [showSubmitModal, setShowSubmitModal] = useState(
@@ -169,6 +170,7 @@ export default function StudentPortal({
     setCampusFilter('ALL');
     setSessionFilter('ALL');
     setCtFilter('ALL');
+    setNoteScopeFilter('ALL');
     setSolveFormatFilter('ALL');
   }, []);
 
@@ -373,6 +375,14 @@ export default function StudentPortal({
       }
 
       if (
+        selectedCategory === 'note' &&
+        noteScopeFilter !== 'ALL' &&
+        item.noteScope !== noteScopeFilter
+      ) {
+        return false;
+      }
+
+      if (
         selectedCategory === 'pyq_solve' &&
         solveFormatFilter !== 'ALL' &&
         item.solveFormat !== solveFormatFilter
@@ -397,6 +407,7 @@ export default function StudentPortal({
     campusFilter,
     sessionFilter,
     ctFilter,
+    noteScopeFilter,
     solveFormatFilter,
   ]);
 
@@ -1212,13 +1223,28 @@ export default function StudentPortal({
               </div>
 
               {/* Category-specific Filters */}
-              {(selectedCategory === 'ct' ||
+              {(selectedCategory === 'note' ||
+                selectedCategory === 'ct' ||
                 selectedCategory === 'ct_solve' ||
                 selectedCategory === 'slide' ||
                 selectedCategory === 'suggestion' ||
                 selectedCategory === 'suggestion_solve' ||
                 selectedCategory === 'pyq_solve') && (
                 <div className="filter-bar">
+                  {selectedCategory === 'note' && (
+                    <select
+                      className="form-control"
+                      style={{ width: 'auto', padding: '6px 10px' }}
+                      value={noteScopeFilter}
+                      onChange={(e) => setNoteScopeFilter(e.target.value)}
+                    >
+                      <option value="ALL">All Notes</option>
+                      <option value="Full Subject Note">Full Subject Note</option>
+                      <option value="Chapter / Topic Note">
+                        Chapter / Topic Note
+                      </option>
+                    </select>
+                  )}
                   {(selectedCategory === 'ct' ||
                     selectedCategory === 'ct_solve' ||
                     selectedCategory === 'slide' ||
@@ -1338,6 +1364,9 @@ export default function StudentPortal({
                                   Session {item.session}
                                 </span>
                               )}
+                            {item.kind === 'note' && item.noteScope && (
+                              <span className="tag tag-teal">{item.noteScope}</span>
+                            )}
                             {item.kind === 'pyq_solve' && item.solveFormat && (
                               <span className="tag tag-teal">
                                 {item.solveFormat}

@@ -60,6 +60,7 @@ const SEED_ITEMS = [
     levelTerm: 'L1-T1',
     subject: 'Natural Textile Fibres',
     title: 'NTF Full Handnote (Ch 1-5)',
+    noteScope: 'Full Subject Note',
     sourceType: 'telegram',
     link: 'https://t.me/alltecnote/3',
     campus: 'PTEC',
@@ -80,6 +81,7 @@ const SEED_ITEMS = [
     levelTerm: 'L1-T2',
     subject: 'Natural Textile Fibres',
     title: 'NTF Combined Sheet (All 4 Depts)',
+    noteScope: 'Full Subject Note',
     sourceType: 'drive',
     link: 'https://drive.google.com/file/d/example-ntf-all/view',
     campus: 'CTEC',
@@ -784,6 +786,9 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
                       <span className="tag tag-amber">
                         {item.ctNumber} &bull; {item.session}
                       </span>
+                    )}
+                    {item.kind === 'note' && item.noteScope && (
+                      <span className="tag tag-teal">{item.noteScope}</span>
                     )}
                     {item.kind === 'pyq_solve' && item.solveFormat && (
                       <span className="tag tag-teal">
