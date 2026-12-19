@@ -1,0 +1,979 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  BookOpen,
+  Building2,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  HelpCircle,
+  Layers,
+  Send,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import {
+  CAMPUSES,
+  CURRICULUM,
+  DEPARTMENTS,
+  LEVEL_TERMS,
+  getAllUniqueSubjects,
+  getSubjectOccurrences,
+} from './data/curriculum';
+
+const STORAGE_KEY = 'tec_notes_hub_items_v1';
+const VIEWED_KEY = 'tec_notes_hub_viewed_v1';
+
+const SEED_ITEMS = [
+  {
+    id: 'seed-1',
+    kind: 'note',
+    dept: 'YE',
+    levelTerm: 'L1-T1',
+    subject: 'Natural Textile Fibres',
+    title: 'NTF Full Handnote + Previous Year Solve (L1-T1 Focused)',
+    sourceType: 'telegram',
+    link: 'https://t.me/TECNotesArchive/101',
+    campus: 'PTEC',
+    uploader: 'Admin',
+    targets: [{ dept: 'YE', levelTerm: 'L1-T1' }, { dept: 'FE', levelTerm: 'L1-T1' }],
+    status: 'approved',
+    createdAt: '2026-12-18',
+  },
+  {
+    id: 'seed-2',
+    kind: 'note',
+    dept: 'WPE',
+    levelTerm: 'L1-T2',
+    subject: 'Natural Textile Fibres',
+    title: 'NTF Combined Sheet (All 4 Depts)',
+    sourceType: 'drive',
+    link: 'https://drive.google.com/file/d/example-ntf-all/view',
+    campus: 'CTEC',
+    uploader: 'Admin',
+    targets: [
+      { dept: 'YE', levelTerm: 'L1-T1' },
+      { dept: 'FE', levelTerm: 'L1-T1' },
+      { dept: 'WPE', levelTerm: 'L1-T2' },
+      { dept: 'AE', levelTerm: 'L1-T2' },
+    ],
+    status: 'approved',
+    createdAt: '2026-12-18',
+  },
+  {
+    id: 'seed-3',
+    kind: 'ct',
+    dept: 'YE',
+    levelTerm: 'L3-T1',
+    subject: 'Long Staple Spinning',
+    title: 'Long Staple Spinning CT-1 (22-23)',
+    ctNumber: 'CT-1',
+    session: '22-23',
+    campus: 'PTEC',
+    sourceType: 'telegram',
+    link: 'https://t.me/TECNotesArchive/205',
+    uploader: 'Admin',
+    targets: [{ dept: 'YE', levelTerm: 'L3-T1' }],
+    status: 'approved',
+    createdAt: '2026-12-19',
+  },
+  {
+    id: 'seed-4',
+    kind: 'ct',
+    dept: 'AE',
+    levelTerm: 'L1-T2',
+    subject: 'Natural Textile Fibres',
+    title: 'NTF CT-1 Question (24-25)',
+    ctNumber: 'CT-1',
+    session: '24-25',
+    campus: 'STEC',
+    sourceType: 'telegram',
+    link: 'https://t.me/TECNotesArchive/209',
+    uploader: 'Student',
+    targets: [{ dept: 'AE', levelTerm: 'L1-T2' }],
+    status: 'pending',
+    createdAt: '2026-12-19',
+  },
+];
+
+function loadInitialItems() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore storage errors
+  }
+  return SEED_ITEMS;
+}
+
+function loadViewedIds() {
+  try {
+    const raw = localStorage.getItem(VIEWED_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
+
+function targetKey(t) {
+  return `${t.dept}::${t.levelTerm}`;
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('upload-note');
+  const [items, setItems] = useState(loadInitialItems);
+  const [viewedIds, setViewedIds] = useState(loadViewedIds);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // ignore
+    }
+  }, [items]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEWED_KEY, JSON.stringify(viewedIds));
+    } catch {
+      // ignore
+    }
+  }, [viewedIds]);
+
+  const totalUniqueSubjects = useMemo(() => getAllUniqueSubjects().length, []);
+  const pendingCount = useMemo(
+    () => items.filter((item) => item.status === 'pending').length,
+    [items]
+  );
+
+  const handleAddItem = (newItem) => {
+    setItems((prev) => [newItem, ...prev]);
+  };
+
+  const handleUpdateStatus = (id, status) => {
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status } : item))
+    );
+  };
+
+  const handleDelete = (id) => {
+    setItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleMarkViewed = (id) => {
+    setViewedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <div className="brand-icon">
+              <BookOpen size={20} />
+            </div>
+            <div>
+              <h1>TEC Notes &amp; CT Hub</h1>
+              <p>10 Campuses &bull; 4 Departments &bull; 80 Theory Subjects</p>
+            </div>
+          </div>
+
+          <nav className="nav-tabs">
+            <button
+              type="button"
+              className={`nav-tab ${activeTab === 'upload-note' ? 'active' : ''}`}
+              onClick={() => setActiveTab('upload-note')}
+            >
+              <FileText size={16} />
+              Upload Note
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${activeTab === 'upload-ct' ? 'active' : ''}`}
+              onClick={() => setActiveTab('upload-ct')}
+            >
+              <HelpCircle size={16} />
+              Upload CT Question
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${activeTab === 'browse' ? 'active' : ''}`}
+              onClick={() => setActiveTab('browse')}
+            >
+              <FolderOpen size={16} />
+              Browse
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${activeTab === 'manage' ? 'active' : ''}`}
+              onClick={() => setActiveTab('manage')}
+            >
+              <ShieldCheck size={16} />
+              Manage Queue
+              {pendingCount > 0 && (
+                <span className="badge-count">{pendingCount}</span>
+              )}
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <main className="main-container">
+        <section className="stats-row">
+          <div className="stat-card">
+            <div className="stat-icon">
+              <Layers size={20} />
+            </div>
+            <div>
+              <div className="stat-value">{totalUniqueSubjects}</div>
+              <div className="stat-label">Unique Theory Subjects</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon">
+              <Building2 size={20} />
+            </div>
+            <div>
+              <div className="stat-value">{CAMPUSES.length}</div>
+              <div className="stat-label">TEC Campuses</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon">
+              <FileText size={20} />
+            </div>
+            <div>
+              <div className="stat-value">
+                {items.filter((i) => i.kind === 'note' && i.status === 'approved').length}
+              </div>
+              <div className="stat-label">Published Notes</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon">
+              <HelpCircle size={20} />
+            </div>
+            <div>
+              <div className="stat-value">
+                {items.filter((i) => i.kind === 'ct' && i.status === 'approved').length}
+              </div>
+              <div className="stat-label">Published CT Questions</div>
+            </div>
+          </div>
+        </section>
+
+        {activeTab === 'upload-note' && (
+          <UploadPanel kind="note" onAdd={handleAddItem} />
+        )}
+        {activeTab === 'upload-ct' && (
+          <UploadPanel kind="ct" onAdd={handleAddItem} />
+        )}
+        {activeTab === 'browse' && (
+          <StudentExplorer
+            items={items.filter((i) => i.status === 'approved')}
+            viewedIds={viewedIds}
+            onMarkViewed={handleMarkViewed}
+          />
+        )}
+        {activeTab === 'manage' && (
+          <ManagePanel
+            items={items}
+            onUpdateStatus={handleUpdateStatus}
+            onDelete={handleDelete}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function UploadPanel({ kind, onAdd }) {
+  // Support deep-link return parameters: ?dept=YE&lt=L3-T1&link=https://t.me/...
+  const urlParams = useMemo(() => new URLSearchParams(window.location.search), []);
+  const initialDept = DEPARTMENTS.some((d) => d.id === urlParams.get('dept'))
+    ? urlParams.get('dept')
+    : 'YE';
+  const initialLT = LEVEL_TERMS.includes(urlParams.get('lt'))
+    ? urlParams.get('lt')
+    : 'L1-T1';
+  const initialLink = urlParams.get('link') || '';
+
+  const [dept, setDept] = useState(initialDept);
+  const [levelTerm, setLevelTerm] = useState(initialLT);
+
+  const availableSubjects = useMemo(
+    () => CURRICULUM[dept]?.[levelTerm] || [],
+    [dept, levelTerm]
+  );
+
+  const [subject, setSubject] = useState(() => availableSubjects[0] || '');
+
+  useEffect(() => {
+    if (!availableSubjects.includes(subject)) {
+      setSubject(availableSubjects[0] || '');
+    }
+  }, [availableSubjects, subject]);
+
+  const occurrences = useMemo(
+    () => (subject ? getSubjectOccurrences(subject) : []),
+    [subject]
+  );
+
+  // Selected target dept+term pairs for shared notes
+  const [selectedTargets, setSelectedTargets] = useState([
+    `${initialDept}::${initialLT}`,
+  ]);
+
+  useEffect(() => {
+    setSelectedTargets([`${dept}::${levelTerm}`]);
+  }, [dept, levelTerm, subject]);
+
+  const [campusId, setCampusId] = useState('PTEC');
+  const selectedCampus = useMemo(
+    () => CAMPUSES.find((c) => c.id === campusId) || CAMPUSES[0],
+    [campusId]
+  );
+
+  const [session, setSession] = useState(selectedCampus.sessions[0]);
+  useEffect(() => {
+    if (!selectedCampus.sessions.includes(session)) {
+      setSession(selectedCampus.sessions[0]);
+    }
+  }, [selectedCampus, session]);
+
+  const [ctNumber, setCtNumber] = useState('CT-1');
+  const [sourceType, setSourceType] = useState(
+    initialLink.includes('drive.google.com') ? 'drive' : 'telegram'
+  );
+  const [link, setLink] = useState(initialLink);
+  const [title, setTitle] = useState('');
+  const [publishedBy, setPublishedBy] = useState('Admin');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  const toggleTarget = (occ) => {
+    const key = targetKey(occ);
+    setSelectedTargets((prev) =>
+      prev.includes(key)
+        ? prev.length > 1
+          ? prev.filter((k) => k !== key)
+          : prev
+        : [...prev, key]
+    );
+  };
+
+  const handleSelectAllTargets = () => {
+    const allKeys = occurrences.map(targetKey);
+    const allSelected = allKeys.every((k) => selectedTargets.includes(k));
+    if (allSelected) {
+      setSelectedTargets([`${dept}::${levelTerm}`]);
+    } else {
+      setSelectedTargets(allKeys);
+    }
+  };
+
+  const telegramDeepLink = `https://t.me/TECNotesArchiveBot?start=${dept}_${levelTerm.replace('-', '_')}`;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!link.trim()) return;
+
+    const finalTitle =
+      title.trim() ||
+      (kind === 'ct'
+        ? `${subject} ${ctNumber} (${session})`
+        : `${subject} Note`);
+
+    const resolvedTargets =
+      kind === 'note'
+        ? selectedTargets.map((key) => {
+            const [d, lt] = key.split('::');
+            return { dept: d, levelTerm: lt };
+          })
+        : [{ dept, levelTerm }];
+
+    onAdd({
+      id: `item-${Date.now()}`,
+      kind,
+      dept,
+      levelTerm,
+      subject,
+      title: finalTitle,
+      sourceType,
+      link: link.trim(),
+      campus: selectedCampus.name,
+      session: kind === 'ct' ? session : undefined,
+      ctNumber: kind === 'ct' ? ctNumber : undefined,
+      uploader: publishedBy.trim() || 'Admin',
+      targets: resolvedTargets,
+      status: 'approved',
+      createdAt: new Date().toISOString().slice(0, 10),
+    });
+
+    setLink('');
+    setTitle('');
+    setSuccessMsg(`Published "${finalTitle}" to the live hub!`);
+    setTimeout(() => setSuccessMsg(''), 5000);
+  };
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <h2 className="card-title">
+          {kind === 'note' ? 'Upload Note' : 'Upload CT Question'}
+        </h2>
+        <p className="card-subtitle">
+          {kind === 'note'
+            ? 'Select Department, Level-Term, and Subject to publish a note.'
+            : 'Select Department, Level-Term, Subject, Campus, and Session to publish a CT question.'}
+        </p>
+      </div>
+
+      {successMsg && (
+        <div className="alert-success">
+          <CheckCircle2 size={18} />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit}>
+        <div className="form-grid">
+          <div className="form-group">
+            <label>Department</label>
+            <select
+              className="form-control"
+              value={dept}
+              onChange={(e) => setDept(e.target.value)}
+            >
+              {DEPARTMENTS.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.short} — {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label>Level &amp; Term</label>
+            <select
+              className="form-control"
+              value={levelTerm}
+              onChange={(e) => setLevelTerm(e.target.value)}
+            >
+              {LEVEL_TERMS.map((lt) => (
+                <option key={lt} value={lt}>
+                  {lt}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label>Subject</label>
+            <select
+              className="form-control"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+            >
+              {availableSubjects.map((sub) => (
+                <option key={sub} value={sub}>
+                  {sub}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Smart Shared-Subject Target Checkboxes (for Notes only) */}
+        {kind === 'note' && occurrences.length > 1 && (
+          <div className="shared-box">
+            <div className="shared-box-header">
+              <h4>
+                <Layers size={16} color="#2563eb" />
+                Applicable Departments &amp; Terms:
+              </h4>
+            </div>
+            <div className="checkbox-list">
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={occurrences.every((o) =>
+                    selectedTargets.includes(targetKey(o))
+                  )}
+                  onChange={handleSelectAllTargets}
+                />
+                <span>Select All (সবার জন্য)</span>
+              </label>
+              {occurrences.map((occ) => {
+                const key = targetKey(occ);
+                const checked = selectedTargets.includes(key);
+                const deptObj = DEPARTMENTS.find((d) => d.id === occ.dept);
+                return (
+                  <label key={key} className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleTarget(occ)}
+                    />
+                    <span>
+                      {deptObj?.name || occ.dept} ({occ.dept} &bull; {occ.levelTerm})
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="form-grid">
+          <div className="form-group">
+            <label>Campus</label>
+            <select
+              className="form-control"
+              value={campusId}
+              onChange={(e) => setCampusId(e.target.value)}
+            >
+              {CAMPUSES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {kind === 'ct' && (
+            <>
+              <div className="form-group">
+                <label>Session</label>
+                <select
+                  className="form-control"
+                  value={session}
+                  onChange={(e) => setSession(e.target.value)}
+                >
+                  {selectedCampus.sessions.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>CT Number</label>
+                <select
+                  className="form-control"
+                  value={ctNumber}
+                  onChange={(e) => setCtNumber(e.target.value)}
+                >
+                  <option value="CT-1">CT-1</option>
+                  <option value="CT-2">CT-2</option>
+                </select>
+              </div>
+            </>
+          )}
+
+          <div className="form-group">
+            <label>Title</label>
+            <input
+              type="text"
+              className="form-control"
+              placeholder={
+                kind === 'ct'
+                  ? `e.g. ${subject} ${ctNumber} (${session})`
+                  : `e.g. ${subject} Chapter 1-3 Handnote`
+              }
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {/* Link Source */}
+        <div className="form-group" style={{ marginBottom: 18 }}>
+          <label>Resource Link Source</label>
+          <div className="source-tabs">
+            <button
+              type="button"
+              className={`source-tab ${sourceType === 'telegram' ? 'active' : ''}`}
+              onClick={() => setSourceType('telegram')}
+            >
+              <Send size={14} />
+              Telegram Bot Link
+            </button>
+            <button
+              type="button"
+              className={`source-tab ${sourceType === 'drive' ? 'active' : ''}`}
+              onClick={() => setSourceType('drive')}
+            >
+              <FolderOpen size={14} />
+              Google Drive Link
+            </button>
+          </div>
+
+          <input
+            type="url"
+            required
+            className="form-control"
+            placeholder={
+              sourceType === 'telegram'
+                ? 'https://t.me/TECNotesArchive/123'
+                : 'https://drive.google.com/file/d/...'
+            }
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          />
+
+          {sourceType === 'telegram' ? (
+            <div className="bot-row">
+              <a
+                href={telegramDeepLink}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-outline btn-sm"
+              >
+                <Send size={14} />
+                Open Telegram Bot ({dept} {levelTerm})
+                <ExternalLink size={12} />
+              </a>
+              <span className="helper-note" style={{ marginTop: 0 }}>
+                Send your PDF or photo to the bot — it posts to the public channel &amp; gives you a live link to paste here.
+              </span>
+            </div>
+          ) : (
+            <div className="helper-note warning">
+              Drive লিঙ্ক দেওয়ার আগে অবশ্যই শেয়ারিং সেটিংস &ldquo;Anyone with the link (Viewer)&rdquo; করে দেবেন, নাহলে অন্যরা নোট খুলতে পারবে না।
+            </div>
+          )}
+        </div>
+
+        <div className="form-grid" style={{ alignItems: 'end' }}>
+          <div className="form-group">
+            <label>Published By</label>
+            <input
+              type="text"
+              className="form-control"
+              value={publishedBy}
+              onChange={(e) => setPublishedBy(e.target.value)}
+              placeholder="Admin name"
+            />
+          </div>
+
+          <div>
+            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+              <Upload size={16} />
+              Publish Now
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function StudentExplorer({ items, viewedIds, onMarkViewed }) {
+  const [dept, setDept] = useState('YE');
+  const [levelTerm, setLevelTerm] = useState('L1-T1');
+  const subjects = useMemo(() => CURRICULUM[dept]?.[levelTerm] || [], [dept, levelTerm]);
+  const [selectedSubject, setSelectedSubject] = useState(subjects[0] || '');
+
+  useEffect(() => {
+    if (!subjects.includes(selectedSubject)) {
+      setSelectedSubject(subjects[0] || '');
+    }
+  }, [subjects, selectedSubject]);
+
+  const [resourceTab, setResourceTab] = useState('note');
+  const [campusFilter, setCampusFilter] = useState('ALL');
+  const [sessionFilter, setSessionFilter] = useState('ALL');
+  const [ctFilter, setCtFilter] = useState('ALL');
+
+  const subjectItems = useMemo(() => {
+    return items.filter((item) => {
+      if (item.subject !== selectedSubject) return false;
+      if (item.kind !== resourceTab) return false;
+
+      if (resourceTab === 'note') {
+        return item.targets?.some(
+          (t) => t.dept === dept && t.levelTerm === levelTerm
+        );
+      }
+
+      // CT Questions: match department + levelTerm
+      if (item.dept !== dept || item.levelTerm !== levelTerm) return false;
+      if (campusFilter !== 'ALL' && item.campus !== campusFilter) return false;
+      if (sessionFilter !== 'ALL' && item.session !== sessionFilter) return false;
+      if (ctFilter !== 'ALL' && item.ctNumber !== ctFilter) return false;
+      return true;
+    });
+  }, [
+    items,
+    selectedSubject,
+    resourceTab,
+    dept,
+    levelTerm,
+    campusFilter,
+    sessionFilter,
+    ctFilter,
+  ]);
+
+  return (
+    <div>
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div className="filter-bar">
+          <div className="pill-group">
+            {DEPARTMENTS.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className={`filter-pill ${dept === d.id ? 'active' : ''}`}
+                onClick={() => setDept(d.id)}
+              >
+                {d.short}
+              </button>
+            ))}
+          </div>
+
+          <div className="pill-group">
+            {LEVEL_TERMS.map((lt) => (
+              <button
+                key={lt}
+                type="button"
+                className={`filter-pill ${levelTerm === lt ? 'active' : ''}`}
+                onClick={() => setLevelTerm(lt)}
+              >
+                {lt}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="subject-grid">
+          {subjects.map((sub) => {
+            const noteCount = items.filter(
+              (i) =>
+                i.kind === 'note' &&
+                i.subject === sub &&
+                i.targets?.some((t) => t.dept === dept && t.levelTerm === levelTerm)
+            ).length;
+            const ctCount = items.filter(
+              (i) =>
+                i.kind === 'ct' &&
+                i.subject === sub &&
+                i.dept === dept &&
+                i.levelTerm === levelTerm
+            ).length;
+
+            return (
+              <button
+                key={sub}
+                type="button"
+                className={`subject-card ${selectedSubject === sub ? 'selected' : ''}`}
+                onClick={() => setSelectedSubject(sub)}
+              >
+                <h4>{sub}</h4>
+                <div className="subject-meta">
+                  <span>{noteCount} Notes</span>
+                  <span>&bull;</span>
+                  <span>{ctCount} CT Questions</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="filter-bar" style={{ justifyContent: 'space-between' }}>
+          <div className="source-tabs" style={{ marginBottom: 0 }}>
+            <button
+              type="button"
+              className={`source-tab ${resourceTab === 'note' ? 'active' : ''}`}
+              onClick={() => setResourceTab('note')}
+            >
+              <FileText size={15} />
+              Notes
+            </button>
+            <button
+              type="button"
+              className={`source-tab ${resourceTab === 'ct' ? 'active' : ''}`}
+              onClick={() => setResourceTab('ct')}
+            >
+              <HelpCircle size={15} />
+              CT Questions (CT-1 &amp; CT-2)
+            </button>
+          </div>
+
+          {resourceTab === 'ct' && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <select
+                className="form-control"
+                style={{ width: 'auto', padding: '6px 10px' }}
+                value={campusFilter}
+                onChange={(e) => setCampusFilter(e.target.value)}
+              >
+                <option value="ALL">All Campuses</option>
+                {CAMPUSES.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="form-control"
+                style={{ width: 'auto', padding: '6px 10px' }}
+                value={sessionFilter}
+                onChange={(e) => setSessionFilter(e.target.value)}
+              >
+                <option value="ALL">All Sessions</option>
+                {['21-22', '22-23', '23-24', '24-25', '25-26'].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="form-control"
+                style={{ width: 'auto', padding: '6px 10px' }}
+                value={ctFilter}
+                onChange={(e) => setCtFilter(e.target.value)}
+              >
+                <option value="ALL">CT-1 &amp; CT-2</option>
+                <option value="CT-1">CT-1</option>
+                <option value="CT-2">CT-2</option>
+              </select>
+            </div>
+          )}
+        </div>
+
+        {subjectItems.length === 0 ? (
+          <div className="empty-state">
+            No {resourceTab === 'note' ? 'notes' : 'CT questions'} found for{' '}
+            <strong>{selectedSubject}</strong> yet.
+          </div>
+        ) : (
+          <div className="resource-list">
+            {subjectItems.map((item) => {
+              const isViewed = viewedIds.includes(item.id);
+              const isSharedEverywhere = (item.targets?.length || 0) > 1;
+              return (
+                <div key={item.id} className="resource-item">
+                  <div className="resource-info">
+                    <h4>
+                      {item.title}
+                      <span className="tag tag-blue">
+                        {item.sourceType === 'telegram' ? 'Telegram' : 'Google Drive'}
+                      </span>
+                      {item.kind === 'ct' && (
+                        <span className="tag tag-amber">
+                          {item.ctNumber} &bull; {item.session}
+                        </span>
+                      )}
+                      {isSharedEverywhere && (
+                        <span className="tag">
+                          Shared ({item.targets.map((t) => `${t.dept} ${t.levelTerm}`).join(', ')})
+                        </span>
+                      )}
+                      {isViewed && (
+                        <span className="tag tag-green">
+                          ✓ Viewed
+                        </span>
+                      )}
+                    </h4>
+                    <div className="resource-sub">
+                      Campus: {item.campus} &bull; By {item.uploader} &bull; {item.createdAt}
+                    </div>
+                  </div>
+
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onMarkViewed(item.id)}
+                  >
+                    Open {item.sourceType === 'telegram' ? 'Telegram' : 'Drive'}
+                    <ExternalLink size={14} />
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ManagePanel({ items, onUpdateStatus, onDelete }) {
+  return (
+    <div className="card">
+      <div className="card-header">
+        <h2 className="card-title">Admin Moderation Queue</h2>
+        <p className="card-subtitle">
+          Approve student submissions before they appear publicly, or remove outdated links.
+        </p>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="empty-state">No uploads yet.</div>
+      ) : (
+        <div className="resource-list">
+          {items.map((item) => (
+            <div key={item.id} className="resource-item">
+              <div className="resource-info">
+                <h4>
+                  {item.title}
+                  <span
+                    className={`tag ${
+                      item.status === 'approved' ? 'tag-green' : 'tag-amber'
+                    }`}
+                  >
+                    {item.status === 'approved' ? 'Published' : 'Pending Approval'}
+                  </span>
+                  <span className="tag tag-blue">
+                    {item.kind === 'ct' ? `${item.ctNumber} (${item.session})` : 'Note'}
+                  </span>
+                </h4>
+                <div className="resource-sub">
+                  {item.dept} &bull; {item.levelTerm} &bull; {item.subject} &bull; Campus: {item.campus} &bull; By {item.uploader}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <a
+                  href={item.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline btn-sm"
+                >
+                  Check Link
+                  <ExternalLink size={13} />
+                </a>
+                {item.status !== 'approved' && (
+                  <button
+                    type="button"
+                    className="btn btn-success btn-sm"
+                    onClick={() => onUpdateStatus(item.id, 'approved')}
+                  >
+                    <Check size={14} />
+                    Approve
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => onDelete(item.id)}
+                >
+                  <Trash2 size={14} />
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
