@@ -437,10 +437,10 @@ function UploadPanel({ kind, onAdd }) {
   const [dept, setDept] = useState(initialDept);
   const [levelTerm, setLevelTerm] = useState(initialLT);
 
-  const availableSubjects = useMemo(
-    () => CURRICULUM[dept]?.[levelTerm] || [],
-    [dept, levelTerm]
-  );
+  const availableSubjects = useMemo(() => {
+    const base = CURRICULUM[dept]?.[levelTerm] || [];
+    return kind === 'ct' ? ['All Subjects', ...base] : base;
+  }, [kind, dept, levelTerm]);
 
   const [subject, setSubject] = useState(() => availableSubjects[0] || '');
 
@@ -450,19 +450,20 @@ function UploadPanel({ kind, onAdd }) {
     }
   }, [availableSubjects, subject]);
 
-  const occurrences = useMemo(
-    () => (subject ? getSubjectOccurrences(subject) : []),
-    [subject]
-  );
+  const occurrences = useMemo(() => {
+    if (!subject || subject === 'All Subjects') return [];
+    const all = getSubjectOccurrences(subject);
+    return kind === 'ct' ? all.filter((o) => o.levelTerm === levelTerm) : all;
+  }, [subject, kind, levelTerm]);
 
-  // Selected target dept+term pairs for shared notes
+  // Selected target dept+term pairs for shared notes or same-term shared CTs
   const [selectedTargets, setSelectedTargets] = useState([
     `${initialDept}::${initialLT}`,
   ]);
 
   useEffect(() => {
     setSelectedTargets([`${dept}::${levelTerm}`]);
-  }, [dept, levelTerm, subject]);
+  }, [dept, levelTerm, subject, kind]);
 
   const [campusId, setCampusId] = useState('PTEC');
   const [isAllTec, setIsAllTec] = useState(false);
@@ -474,7 +475,7 @@ function UploadPanel({ kind, onAdd }) {
   const availableSessions = useMemo(
     () =>
       isAllTec
-        ? ['All Sessions', '21-22', '22-23', '23-24', '24-25', '25-26']
+        ? ['21-22', '22-23', '23-24', '24-25', '25-26']
         : selectedCampus.sessions,
     [isAllTec, selectedCampus]
   );
@@ -530,13 +531,10 @@ function UploadPanel({ kind, onAdd }) {
         ? `${subject} • ${ctNumber} (${session})`
         : title.trim() || `${subject} Note`;
 
-    const resolvedTargets =
-      kind === 'note'
-        ? selectedTargets.map((key) => {
-            const [d, lt] = key.split('::');
-            return { dept: d, levelTerm: lt };
-          })
-        : [{ dept, levelTerm }];
+    const resolvedTargets = selectedTargets.map((key) => {
+      const [d, lt] = key.split('::');
+      return { dept: d, levelTerm: lt };
+    });
 
     onAdd({
       id: `item-${Date.now()}`,
@@ -625,20 +623,24 @@ function UploadPanel({ kind, onAdd }) {
             >
               {availableSubjects.map((sub) => (
                 <option key={sub} value={sub}>
-                  {formatSubjectLabel(sub)}
+                  {sub === 'All Subjects'
+                    ? 'All Subjects (সব সাবজেক্ট একসাথে)'
+                    : formatSubjectLabel(sub)}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Smart Shared-Subject Target Checkboxes (for Notes only) */}
-        {kind === 'note' && occurrences.length > 1 && (
+        {/* Smart Shared-Subject Target Checkboxes */}
+        {occurrences.length > 1 && (
           <div className="shared-box">
             <div className="shared-box-header">
               <h4>
                 <Layers size={16} color="#2563eb" />
-                Applicable Departments &amp; Terms:
+                {kind === 'note'
+                  ? 'Applicable Departments & Terms:'
+                  : `Same-term (${levelTerm}) departments with same CT question:`}
               </h4>
             </div>
             <div className="checkbox-list">
@@ -854,10 +856,18 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
         );
       }
 
-      // CT Questions: match department + levelTerm
-      if (item.dept !== dept || item.levelTerm !== levelTerm) return false;
+      // CT Questions: match subject (or All Subjects) AND same-term target (or legacy dept+lt)
+      const matchesSubject =
+        item.subject === selectedSubject || item.subject === 'All Subjects';
+      if (!matchesSubject) return false;
+
+      const matchesTarget = item.targets?.length
+        ? item.targets.some((t) => t.dept === dept && t.levelTerm === levelTerm)
+        : item.dept === dept && item.levelTerm === levelTerm;
+      if (!matchesTarget) return false;
+
       if (campusFilter !== 'ALL' && item.campus !== campusFilter && item.campus !== 'All TEC') return false;
-      if (sessionFilter !== 'ALL' && item.session !== sessionFilter && item.session !== 'All Sessions') return false;
+      if (sessionFilter !== 'ALL' && item.session !== sessionFilter) return false;
       if (ctFilter !== 'ALL' && item.ctNumber !== ctFilter && item.ctNumber !== 'CT-1 & CT-2') return false;
       return true;
     });
@@ -921,9 +931,10 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
             const ctCount = items.filter(
               (i) =>
                 i.kind === 'ct' &&
-                i.subject === sub &&
-                i.dept === dept &&
-                i.levelTerm === levelTerm
+                (i.subject === sub || i.subject === 'All Subjects') &&
+                (i.targets?.length
+                  ? i.targets.some((t) => t.dept === dept && t.levelTerm === levelTerm)
+                  : i.dept === dept && i.levelTerm === levelTerm)
             ).length;
 
             return (

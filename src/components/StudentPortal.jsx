@@ -117,9 +117,18 @@ export default function StudentPortal({
         );
       }
 
-      if (item.dept !== dept || item.levelTerm !== levelTerm) return false;
+      // CT Questions: match subject (or All Subjects) AND same-term target (or legacy dept+lt)
+      const matchesSubject =
+        item.subject === selectedSubject || item.subject === 'All Subjects';
+      if (!matchesSubject) return false;
+
+      const matchesTarget = item.targets?.length
+        ? item.targets.some((t) => t.dept === dept && t.levelTerm === levelTerm)
+        : item.dept === dept && item.levelTerm === levelTerm;
+      if (!matchesTarget) return false;
+
       if (campusFilter !== 'ALL' && item.campus !== campusFilter && item.campus !== 'All TEC') return false;
-      if (sessionFilter !== 'ALL' && item.session !== sessionFilter && item.session !== 'All Sessions') return false;
+      if (sessionFilter !== 'ALL' && item.session !== sessionFilter) return false;
       if (ctFilter !== 'ALL' && item.ctNumber !== ctFilter && item.ctNumber !== 'CT-1 & CT-2') return false;
       return true;
     });
@@ -243,9 +252,10 @@ export default function StudentPortal({
             const ctCount = items.filter(
               (i) =>
                 i.kind === 'ct' &&
-                i.subject === sub &&
-                i.dept === dept &&
-                i.levelTerm === levelTerm
+                (i.subject === sub || i.subject === 'All Subjects') &&
+                (i.targets?.length
+                  ? i.targets.some((t) => t.dept === dept && t.levelTerm === levelTerm)
+                  : i.dept === dept && i.levelTerm === levelTerm)
             ).length;
 
             return (
@@ -451,12 +461,12 @@ function StudentSubmitModal({
   const [levelTerm, setLevelTerm] = useState(defaultLT);
 
   // For Note: subjects in selected Level-Term across all 4 depts
-  // For CT: subjects in selected Dept + Level-Term
+  // For CT: All Subjects + subjects in selected Dept + Level-Term
   const availableSubjects = useMemo(() => {
     if (kind === 'note') {
       return getSubjectsByLevelTerm(levelTerm);
     }
-    return CURRICULUM[dept]?.[levelTerm] || [];
+    return ['All Subjects', ...(CURRICULUM[dept]?.[levelTerm] || [])];
   }, [kind, dept, levelTerm]);
 
   const [subject, setSubject] = useState(
@@ -471,15 +481,25 @@ function StudentSubmitModal({
     }
   }, [availableSubjects, subject]);
 
-  const occurrences = useMemo(
-    () => (subject ? getSubjectOccurrences(subject) : []),
-    [subject]
-  );
+  // For Note: all occurrences across all terms
+  // For CT: ONLY occurrences in the EXACT SAME Level-Term (unless All Subjects, which stays in selected dept)
+  const occurrences = useMemo(() => {
+    if (!subject || subject === 'All Subjects') return [];
+    const all = getSubjectOccurrences(subject);
+    if (kind === 'ct') {
+      return all.filter((o) => o.levelTerm === levelTerm);
+    }
+    return all;
+  }, [subject, kind, levelTerm]);
 
   // Default checked targets: all occurrences that match the selected levelTerm (or first occurrence)
   const [selectedTargets, setSelectedTargets] = useState([]);
 
   useEffect(() => {
+    if (kind === 'ct') {
+      setSelectedTargets([`${dept}::${levelTerm}`]);
+      return;
+    }
     if (occurrences.length === 0) {
       setSelectedTargets([]);
       return;
@@ -490,7 +510,7 @@ function StudentSubmitModal({
     setSelectedTargets(
       matching.length > 0 ? matching : [targetKey(occurrences[0])]
     );
-  }, [levelTerm, subject, occurrences]);
+  }, [kind, dept, levelTerm, subject, occurrences]);
 
   const [campusId, setCampusId] = useState('PTEC');
   const [isAllTec, setIsAllTec] = useState(false);
@@ -502,7 +522,7 @@ function StudentSubmitModal({
   const availableSessions = useMemo(
     () =>
       isAllTec
-        ? ['All Sessions', '21-22', '22-23', '23-24', '24-25', '25-26']
+        ? ['21-22', '22-23', '23-24', '24-25', '25-26']
         : selectedCampus.sessions,
     [isAllTec, selectedCampus]
   );
@@ -521,6 +541,7 @@ function StudentSubmitModal({
   const [link, setLink] = useState(defaultLink);
   const [title, setTitle] = useState('');
   const [uploaderName, setUploaderName] = useState('');
+  const [uploaderCampus, setUploaderCampus] = useState('');
   const [uploaderSession, setUploaderSession] = useState('');
   const [uploaderLT, setUploaderLT] = useState('');
 
@@ -573,22 +594,20 @@ function StudentSubmitModal({
         ? `${subject} • ${ctNumber} (${session})`
         : title.trim() || `${subject} Note`;
 
-    const resolvedTargets =
-      kind === 'note'
-        ? selectedTargets.map((key) => {
-            const [d, lt] = key.split('::');
-            return { dept: d, levelTerm: lt };
-          })
-        : [{ dept, levelTerm }];
+    const resolvedTargets = selectedTargets.map((key) => {
+      const [d, lt] = key.split('::');
+      return { dept: d, levelTerm: lt };
+    });
 
     const primaryDept =
       kind === 'note' ? resolvedTargets[0]?.dept || 'YE' : dept;
     const primaryLT =
       kind === 'note' ? resolvedTargets[0]?.levelTerm || levelTerm : levelTerm;
 
-    const uploaderExtra = [uploaderSession, uploaderLT]
-      .filter(Boolean)
-      .join(' • ');
+    const uploaderExtra =
+      kind === 'note'
+        ? [uploaderSession, uploaderLT].filter(Boolean).join(' • ')
+        : [uploaderCampus].filter(Boolean).join(' • ');
     const finalUploader = uploaderName.trim()
       ? uploaderExtra
         ? `${uploaderName.trim()} (${uploaderExtra})`
@@ -701,19 +720,23 @@ function StudentSubmitModal({
                 >
                   {availableSubjects.map((sub) => (
                     <option key={sub} value={sub}>
-                      {formatSubjectLabel(sub)}
+                      {sub === 'All Subjects'
+                        ? 'All Subjects (সব সাবজেক্ট একসাথে)'
+                        : formatSubjectLabel(sub)}
                     </option>
                   ))}
                 </select>
               </div>
             </div>
 
-            {kind === 'note' && occurrences.length > 1 && (
+            {occurrences.length > 1 && (
               <div className="shared-box" style={{ marginBottom: 14 }}>
                 <div className="shared-box-header">
                   <h4>
                     <Layers size={15} color="#2563eb" />
-                    এই নোটটি কোন কোন ডিপার্টমেন্ট ও টার্মের জন্য উপযোগী?
+                    {kind === 'note'
+                      ? 'এই নোটটি কোন কোন ডিপার্টমেন্ট ও টার্মের জন্য উপযোগী?'
+                      : `একই টার্মের (${levelTerm}) অন্য ডিপার্টমেন্টেও সেম প্রশ্ন হলে টিক দিন:`}
                   </h4>
                 </div>
                 <div className="checkbox-list">
@@ -898,7 +921,7 @@ function StudentSubmitModal({
                 />
               </div>
 
-              {kind === 'note' && (
+              {kind === 'note' ? (
                 <>
                   <div className="form-group">
                     <label>Your Campus</label>
@@ -947,6 +970,22 @@ function StudentSubmitModal({
                     </select>
                   </div>
                 </>
+              ) : (
+                <div className="form-group">
+                  <label>Your Campus (Optional)</label>
+                  <select
+                    className="form-control"
+                    value={uploaderCampus}
+                    onChange={(e) => setUploaderCampus(e.target.value)}
+                  >
+                    <option value="">Select Campus</option>
+                    {CAMPUSES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
             </div>
           </div>
