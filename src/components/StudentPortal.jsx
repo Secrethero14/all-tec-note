@@ -482,9 +482,14 @@ function StudentSubmitModal({
   }, [availableSubjects, subject]);
 
   // For Note: all occurrences across all terms
-  // For CT: ONLY occurrences in the EXACT SAME Level-Term (unless All Subjects, which stays in selected dept)
+  // For CT:
+  //   - If All Subjects: all 4 departments in the selected Level-Term
+  //   - Otherwise: ONLY occurrences in the EXACT SAME Level-Term
   const occurrences = useMemo(() => {
-    if (!subject || subject === 'All Subjects') return [];
+    if (!subject) return [];
+    if (kind === 'ct' && subject === 'All Subjects') {
+      return DEPARTMENTS.map((d) => ({ dept: d.id, levelTerm }));
+    }
     const all = getSubjectOccurrences(subject);
     if (kind === 'ct') {
       return all.filter((o) => o.levelTerm === levelTerm);

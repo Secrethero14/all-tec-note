@@ -451,7 +451,10 @@ function UploadPanel({ kind, onAdd }) {
   }, [availableSubjects, subject]);
 
   const occurrences = useMemo(() => {
-    if (!subject || subject === 'All Subjects') return [];
+    if (!subject) return [];
+    if (kind === 'ct' && subject === 'All Subjects') {
+      return DEPARTMENTS.map((d) => ({ dept: d.id, levelTerm }));
+    }
     const all = getSubjectOccurrences(subject);
     return kind === 'ct' ? all.filter((o) => o.levelTerm === levelTerm) : all;
   }, [subject, kind, levelTerm]);
