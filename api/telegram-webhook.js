@@ -62,19 +62,29 @@ export default async function handler(req, res) {
         chat_id: chatId,
         parse_mode: 'Markdown',
         text:
-          `স্বাগতম! আপনার নোট বা CT প্রশ্নের *PDF, PPTX (স্লাইড), ডকুমেন্ট অথবা ছবি* এই চ্যাটে পাঠিয়ে দিন।` +
+          `স্বাগতম! আপনার নোট বা CT প্রশ্নের *PDF* অথবা *PPTX / ডকুমেন্ট* ফাইল এই চ্যাটে পাঠিয়ে দিন।` +
           contextText +
+          `\n\n*(নোট: সরাসরি ছবি নয়, ছবিগুলোকে PDF বানিয়ে পাঠান।)*` +
           `\n\nফাইল পাঠানোর সাথে সাথেই আমি পাবলিক লিঙ্ক দিয়ে দেব।`,
       });
       return res.status(200).json({ ok: true });
     }
 
-    // 2. Handle uploaded file (PDF, PPTX, Document, or Photo)
-    const hasFile = Boolean(message.document || message.photo);
-    if (!hasFile) {
+    // 2. Reject raw photos (order breaks & 10-photo limit)
+    if (message.photo) {
       await tgCall(token, 'sendMessage', {
         chat_id: chatId,
-        text: 'দয়া করে একটি PDF, PPTX (স্লাইড), ডকুমেন্ট অথবা ছবি পাঠান।',
+        text:
+          'দুঃখিত, সরাসরি ছবি (Photo) আপলোড করা যাবে না—কারণ ১০টির বেশি ছবি একসাথে দেওয়া যায় না এবং সিরিয়াল নষ্ট হয়ে যায়।\n\nদয়া করে ছবিগুলোকে PDF বানিয়ে (অথবা PPTX/ডকুমেন্ট ফাইল হিসেবে) পাঠান।',
+      });
+      return res.status(200).json({ ok: true });
+    }
+
+    // 3. Handle uploaded document (PDF, PPTX, DOCX, etc.)
+    if (!message.document) {
+      await tgCall(token, 'sendMessage', {
+        chat_id: chatId,
+        text: 'দয়া করে একটি PDF, PPTX বা ডকুমেন্ট ফাইল পাঠান।',
       });
       return res.status(200).json({ ok: true });
     }

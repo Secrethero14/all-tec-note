@@ -792,7 +792,7 @@ function UploadPanel({ kind, onAdd }) {
                 <ExternalLink size={12} />
               </a>
               <span className="helper-note" style={{ marginTop: 0 }}>
-                Send your PDF, PPTX, or photo to the bot — it posts to the public channel &amp; gives you a live link to paste here.
+                Send your PDF or PPTX to the bot (or paste a public channel link). Private t.me/c/ links will not work.
               </span>
             </div>
           ) : (
