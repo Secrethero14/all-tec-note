@@ -269,38 +269,42 @@ export default function ResourceForm({
     }
 
     const usesAllTecCheckbox = kind === 'ct' || kind === 'ct_solve';
-    if (
-      (kind === 'ct' ||
-        kind === 'ct_solve' ||
-        kind === 'slide' ||
-        kind === 'suggestion') &&
-      !(usesAllTecCheckbox && isAllTec) &&
-      !campusId
-    ) {
-      setValidationError('দয়া করে Campus সিলেক্ট করুন।');
-      return;
-    }
-    if (
-      (kind === 'ct' || kind === 'ct_solve' || kind === 'suggestion') &&
-      !session
-    ) {
-      setValidationError('দয়া করে Session সিলেক্ট করুন।');
-      return;
-    }
-    if ((kind === 'ct' || kind === 'ct_solve') && !ctNumber) {
-      setValidationError('দয়া করে CT Number সিলেক্ট করুন।');
-      return;
-    }
-    if (kind === 'pyq_solve' && !solveFormat) {
-      setValidationError('দয়া করে Solve Type সিলেক্ট করুন।');
-      return;
+    if (!isAdmin) {
+      if (
+        (kind === 'ct' ||
+          kind === 'ct_solve' ||
+          kind === 'slide' ||
+          kind === 'suggestion') &&
+        !(usesAllTecCheckbox && isAllTec) &&
+        !campusId
+      ) {
+        setValidationError('দয়া করে Campus সিলেক্ট করুন।');
+        return;
+      }
+      if (
+        (kind === 'ct' || kind === 'ct_solve' || kind === 'suggestion') &&
+        !session
+      ) {
+        setValidationError('দয়া করে Session সিলেক্ট করুন।');
+        return;
+      }
+      if ((kind === 'ct' || kind === 'ct_solve') && !ctNumber) {
+        setValidationError('দয়া করে CT Number সিলেক্ট করুন।');
+        return;
+      }
+      if (kind === 'pyq_solve' && !solveFormat) {
+        setValidationError('দয়া করে Solve Type সিলেক্ট করুন।');
+        return;
+      }
     }
     if (!link.trim() || privateLinkDetected) return;
 
     const resourceCampus =
       usesAllTecCheckbox && isAllTec
         ? 'All TEC'
-        : selectedCampus?.name || uploaderSelectedCampus?.name || 'Not specified';
+        : selectedCampus?.name ||
+          uploaderSelectedCampus?.name ||
+          (isAdmin ? 'Admin Archive' : 'Not specified');
 
     const resolvedTargets = selectedTargets.map((key) => {
       const [d, lt] = key.split('::');
@@ -312,13 +316,14 @@ export default function ResourceForm({
       ? levelTerm
       : resolvedTargets[0]?.levelTerm || levelTerm;
 
+    const ctMeta = [ctNumber, session].filter(Boolean).join(' • ');
     const defaultTitleMap = {
       note: `${subject} Note`,
-      ct: `${subject} • ${ctNumber} (${session})`,
+      ct: ctMeta ? `${subject} • ${ctMeta}` : `${subject} CT Question`,
       pyq_solve: `${subject} PYQ Solve`,
-      ct_solve: `${subject} ${ctNumber} Solve (${session})`,
+      ct_solve: ctMeta ? `${subject} CT Solve (${ctMeta})` : `${subject} CT Solve`,
       slide: `${subject} Lecture Slides`,
-      suggestion: `${subject} Suggestion (${session})`,
+      suggestion: session ? `${subject} Suggestion (${session})` : `${subject} Suggestion`,
     };
 
     const finalTitle =
@@ -345,11 +350,14 @@ export default function ResourceForm({
       link: link.trim(),
       campus: resourceCampus,
       session:
-        kind === 'ct' || kind === 'ct_solve' || kind === 'suggestion'
+        (kind === 'ct' || kind === 'ct_solve' || kind === 'suggestion') && session
           ? session
           : undefined,
-      ctNumber: kind === 'ct' || kind === 'ct_solve' ? ctNumber : undefined,
-      solveFormat: kind === 'pyq_solve' ? solveFormat : undefined,
+      ctNumber:
+        (kind === 'ct' || kind === 'ct_solve') && ctNumber
+          ? ctNumber
+          : undefined,
+      solveFormat: kind === 'pyq_solve' && solveFormat ? solveFormat : undefined,
       solvedUpTo:
         kind === 'pyq_solve' && solvedUpTo.trim()
           ? solvedUpTo.trim()
@@ -557,13 +565,15 @@ export default function ResourceForm({
                 <span>All TEC (সব ক্যাম্পাস একসাথে)</span>
               </label>
               <select
-                required={!isAllTec}
+                required={!isAdmin && !isAllTec}
                 className="form-control"
                 value={campusId}
                 disabled={isAllTec}
                 onChange={(e) => setCampusId(e.target.value)}
               >
-                <option value="">Tap to select Campus</option>
+                <option value="">
+                  {isAdmin ? 'Optional (Archive / Unknown)' : 'Tap to select Campus'}
+                </option>
                 {CAMPUSES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -573,20 +583,25 @@ export default function ResourceForm({
             </div>
 
             <div className="form-group">
-              <label>Session</label>
+              <label>Session {isAdmin ? '(Optional)' : ''}</label>
               <select
-                required
+                required={!isAdmin}
                 className="form-control"
                 value={session}
-                disabled={availableSessions.length === 0}
+                disabled={!isAdmin && availableSessions.length === 0}
                 onChange={(e) => setSession(e.target.value)}
               >
                 <option value="">
-                  {availableSessions.length === 0
+                  {isAdmin
+                    ? 'Optional (Archive / Unknown)'
+                    : availableSessions.length === 0
                     ? 'Select Campus first'
                     : 'Tap to select Session'}
                 </option>
-                {availableSessions.map((s) => (
+                {(availableSessions.length > 0
+                  ? availableSessions
+                  : ['21-22', '22-23', '23-24', '24-25', '25-26']
+                ).map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
@@ -595,9 +610,9 @@ export default function ResourceForm({
             </div>
 
             <div className="form-group">
-              <label>CT Number</label>
+              <label>CT Number {isAdmin ? '(Optional)' : ''}</label>
               <select
-                required
+                required={!isAdmin}
                 className="form-control"
                 value={ctNumber}
                 onChange={(e) => setCtNumber(e.target.value)}
@@ -628,9 +643,9 @@ export default function ResourceForm({
         {kind === 'pyq_solve' && (
           <div className="form-grid" style={{ marginBottom: 0 }}>
             <div className="form-group">
-              <label>Solve Type</label>
+              <label>Solve Type {isAdmin ? '(Optional)' : ''}</label>
               <select
-                required
+                required={!isAdmin}
                 className="form-control"
                 value={solveFormat}
                 onChange={(e) => setSolveFormat(e.target.value)}
@@ -645,10 +660,12 @@ export default function ResourceForm({
             </div>
 
             <div className="form-group">
-              <label>Solved Up To (কত সাল/সেশন পর্যন্ত সলভ আছে?)</label>
+              <label>
+                Solved Up To {isAdmin ? '(Optional)' : '(কত সাল/সেশন পর্যন্ত সলভ আছে?)'}
+              </label>
               <input
                 type="text"
-                required
+                required={!isAdmin}
                 className="form-control"
                 placeholder="e.g. Up to 22-23 Session (2018-2023)"
                 value={solvedUpTo}
@@ -673,14 +690,16 @@ export default function ResourceForm({
         {kind === 'slide' && (
           <div className="form-grid" style={{ marginBottom: 0 }}>
             <div className="form-group">
-              <label>Campus (কোন ক্যাম্পাসের স্যারের স্লাইড?)</label>
+              <label>Campus {isAdmin ? '(Optional)' : '(কোন ক্যাম্পাসের স্যারের স্লাইড?)'}</label>
               <select
-                required
+                required={!isAdmin}
                 className="form-control"
                 value={campusId}
                 onChange={(e) => setCampusId(e.target.value)}
               >
-                <option value="">Tap to select Campus</option>
+                <option value="">
+                  {isAdmin ? 'Optional (Archive / Unknown)' : 'Tap to select Campus'}
+                </option>
                 {CAMPUSES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -706,14 +725,16 @@ export default function ResourceForm({
         {kind === 'suggestion' && (
           <div className="form-grid" style={{ marginBottom: 0 }}>
             <div className="form-group">
-              <label>Suggestion Campus</label>
+              <label>Suggestion Campus {isAdmin ? '(Optional)' : ''}</label>
               <select
-                required
+                required={!isAdmin}
                 className="form-control"
                 value={campusId}
                 onChange={(e) => setCampusId(e.target.value)}
               >
-                <option value="">Tap to select Campus</option>
+                <option value="">
+                  {isAdmin ? 'Optional (Archive / Unknown)' : 'Tap to select Campus'}
+                </option>
                 {CAMPUSES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -723,20 +744,25 @@ export default function ResourceForm({
             </div>
 
             <div className="form-group">
-              <label>Session</label>
+              <label>Session {isAdmin ? '(Optional)' : ''}</label>
               <select
-                required
+                required={!isAdmin}
                 className="form-control"
                 value={session}
-                disabled={availableSessions.length === 0}
+                disabled={!isAdmin && availableSessions.length === 0}
                 onChange={(e) => setSession(e.target.value)}
               >
                 <option value="">
-                  {availableSessions.length === 0
+                  {isAdmin
+                    ? 'Optional (Archive / Unknown)'
+                    : availableSessions.length === 0
                     ? 'Select Campus first'
                     : 'Tap to select Session'}
                 </option>
-                {availableSessions.map((s) => (
+                {(availableSessions.length > 0
+                  ? availableSessions
+                  : ['21-22', '22-23', '23-24', '24-25', '25-26']
+                ).map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
