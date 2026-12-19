@@ -649,8 +649,19 @@ export default function StudentPortal({
                       {isViewed && <span className="tag tag-green">✓ Viewed</span>}
                     </h4>
                     <div className="resource-sub">
-                      Campus: {item.campus} &bull; By {item.uploader} &bull;{' '}
-                      {item.createdAt}
+                      Campus:{' '}
+                      {CAMPUSES.some((c) => c.name === item.campus) ? (
+                        <button
+                          type="button"
+                          className="author-link"
+                          onClick={() => navigateTo({ campus: item.campus })}
+                        >
+                          {item.campus}
+                        </button>
+                      ) : (
+                        item.campus
+                      )}{' '}
+                      &bull; By {item.uploader} &bull; {item.createdAt}
                     </div>
                   </div>
 
@@ -1466,7 +1477,21 @@ export default function StudentPortal({
                             )}
                           </h4>
                           <div className="resource-sub">
-                            Campus: {item.campus} &bull; By{' '}
+                            Campus:{' '}
+                            {CAMPUSES.some((c) => c.name === item.campus) ? (
+                              <button
+                                type="button"
+                                className="author-link"
+                                onClick={() =>
+                                  navigateTo({ campus: item.campus })
+                                }
+                              >
+                                {item.campus}
+                              </button>
+                            ) : (
+                              item.campus
+                            )}{' '}
+                            &bull; By{' '}
                             <button
                               type="button"
                               className="author-link"
