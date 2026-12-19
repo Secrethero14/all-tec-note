@@ -579,3 +579,46 @@ textarea {
   border-radius: var(--radius);
   background: var(--surface);
 }
+
+.metric-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.views-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #64748b;
+  opacity: 0.65;
+  padding: 4px 6px;
+}
+
+.star-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.star-btn:hover {
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+.star-btn.starred {
+  border-color: #e5c98b;
+  background: #fdf8ec;
+  color: #9a6b16;
+}

@@ -11,6 +11,7 @@ import {
   Layers,
   Send,
   ShieldCheck,
+  Star,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -25,6 +26,30 @@ import {
 
 const STORAGE_KEY = 'tec_notes_hub_items_v1';
 const VIEWED_KEY = 'tec_notes_hub_viewed_v1';
+const STARRED_KEY = 'tec_notes_hub_starred_v1';
+
+function TwoEyesIcon({ size = 16 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {/* Left eye */}
+      <path d="M1.5 7C2.8 4.2 5 2.8 6.8 2.8C8.6 2.8 10.6 4.2 11.4 7C10.6 9.8 8.6 11.2 6.8 11.2C5 11.2 2.8 9.8 1.5 7Z" />
+      <circle cx="6.6" cy="7" r="1.4" fill="currentColor" stroke="none" />
+      {/* Right eye */}
+      <path d="M12.6 7C13.4 4.2 15.4 2.8 17.2 2.8C19 2.8 21.2 4.2 22.5 7C21.2 9.8 19 11.2 17.2 11.2C15.4 11.2 13.4 9.8 12.6 7Z" />
+      <circle cx="17.4" cy="7" r="1.4" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 
 const SEED_ITEMS = [
   {
@@ -40,6 +65,8 @@ const SEED_ITEMS = [
     uploader: 'Admin',
     targets: [{ dept: 'YE', levelTerm: 'L1-T1' }, { dept: 'FE', levelTerm: 'L1-T1' }],
     status: 'approved',
+    views: 128,
+    stars: 24,
     createdAt: '2026-12-18',
   },
   {
@@ -60,6 +87,8 @@ const SEED_ITEMS = [
       { dept: 'AE', levelTerm: 'L1-T2' },
     ],
     status: 'approved',
+    views: 86,
+    stars: 15,
     createdAt: '2026-12-18',
   },
   {
@@ -77,6 +106,8 @@ const SEED_ITEMS = [
     uploader: 'Admin',
     targets: [{ dept: 'YE', levelTerm: 'L3-T1' }],
     status: 'approved',
+    views: 64,
+    stars: 9,
     createdAt: '2026-12-19',
   },
   {
@@ -94,6 +125,8 @@ const SEED_ITEMS = [
     uploader: 'Student',
     targets: [{ dept: 'AE', levelTerm: 'L1-T2' }],
     status: 'pending',
+    views: 0,
+    stars: 0,
     createdAt: '2026-12-19',
   },
 ];
@@ -118,6 +151,16 @@ function loadViewedIds() {
   return [];
 }
 
+function loadStarredIds() {
+  try {
+    const raw = localStorage.getItem(STARRED_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
 function targetKey(t) {
   return `${t.dept}::${t.levelTerm}`;
 }
@@ -126,6 +169,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('upload-note');
   const [items, setItems] = useState(loadInitialItems);
   const [viewedIds, setViewedIds] = useState(loadViewedIds);
+  const [starredIds, setStarredIds] = useState(loadStarredIds);
 
   useEffect(() => {
     try {
@@ -142,6 +186,14 @@ export default function App() {
       // ignore
     }
   }, [viewedIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STARRED_KEY, JSON.stringify(starredIds));
+    } catch {
+      // ignore
+    }
+  }, [starredIds]);
 
   const totalUniqueSubjects = useMemo(() => getAllUniqueSubjects().length, []);
   const pendingCount = useMemo(
@@ -165,6 +217,28 @@ export default function App() {
 
   const handleMarkViewed = (id) => {
     setViewedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, views: (item.views || 0) + 1 } : item
+      )
+    );
+  };
+
+  const handleToggleStar = (id) => {
+    const alreadyStarred = starredIds.includes(id);
+    setStarredIds((prev) =>
+      alreadyStarred ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              stars: Math.max(0, (item.stars || 0) + (alreadyStarred ? -1 : 1)),
+            }
+          : item
+      )
+    );
   };
 
   return (
@@ -275,7 +349,9 @@ export default function App() {
           <StudentExplorer
             items={items.filter((i) => i.status === 'approved')}
             viewedIds={viewedIds}
+            starredIds={starredIds}
             onMarkViewed={handleMarkViewed}
+            onToggleStar={handleToggleStar}
           />
         )}
         {activeTab === 'manage' && (
@@ -420,6 +496,8 @@ function UploadPanel({ kind, onAdd }) {
       uploader: publishedBy.trim() || 'Admin',
       targets: resolvedTargets,
       status: 'approved',
+      views: 0,
+      stars: 0,
       createdAt: new Date().toISOString().slice(0, 10),
     });
 
@@ -601,7 +679,7 @@ function UploadPanel({ kind, onAdd }) {
               <input
                 type="text"
                 className="form-control"
-                placeholder={`e.g. ${subject} Handnote, CT Solve, or CT Math Solve`}
+                placeholder={`e.g. ${subject} Chapter 1-3 Handnote`}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -691,7 +769,7 @@ function UploadPanel({ kind, onAdd }) {
   );
 }
 
-function StudentExplorer({ items, viewedIds, onMarkViewed }) {
+function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleStar }) {
   const [dept, setDept] = useState('YE');
   const [levelTerm, setLevelTerm] = useState('L1-T1');
   const subjects = useMemo(() => CURRICULUM[dept]?.[levelTerm] || [], [dept, levelTerm]);
@@ -709,7 +787,7 @@ function StudentExplorer({ items, viewedIds, onMarkViewed }) {
   const [ctFilter, setCtFilter] = useState('ALL');
 
   const subjectItems = useMemo(() => {
-    return items.filter((item) => {
+    const filtered = items.filter((item) => {
       if (item.subject !== selectedSubject) return false;
       if (item.kind !== resourceTab) return false;
 
@@ -725,6 +803,13 @@ function StudentExplorer({ items, viewedIds, onMarkViewed }) {
       if (sessionFilter !== 'ALL' && item.session !== sessionFilter && item.session !== 'All Sessions') return false;
       if (ctFilter !== 'ALL' && item.ctNumber !== ctFilter && item.ctNumber !== 'CT-1 & CT-2') return false;
       return true;
+    });
+
+    // Sort by stars (highest first), then by opens/views
+    return filtered.sort((a, b) => {
+      const starDiff = (b.stars || 0) - (a.stars || 0);
+      if (starDiff !== 0) return starDiff;
+      return (b.views || 0) - (a.views || 0);
     });
   }, [
     items,
@@ -876,6 +961,7 @@ function StudentExplorer({ items, viewedIds, onMarkViewed }) {
           <div className="resource-list">
             {subjectItems.map((item) => {
               const isViewed = viewedIds.includes(item.id);
+              const isStarred = starredIds.includes(item.id);
               const isSharedEverywhere = (item.targets?.length || 0) > 1;
               return (
                 <div key={item.id} className="resource-item">
@@ -906,16 +992,37 @@ function StudentExplorer({ items, viewedIds, onMarkViewed }) {
                     </div>
                   </div>
 
-                  <a
-                    href={item.link}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => onMarkViewed(item.id)}
-                  >
-                    Open {item.sourceType === 'telegram' ? 'Telegram' : 'Drive'}
-                    <ExternalLink size={14} />
-                  </a>
+                  <div className="metric-group">
+                    <span className="views-pill" title="Total opens">
+                      <TwoEyesIcon size={17} />
+                      {item.views || 0}
+                    </span>
+
+                    <button
+                      type="button"
+                      className={`star-btn ${isStarred ? 'starred' : ''}`}
+                      onClick={() => onToggleStar(item.id)}
+                      title="Give star"
+                    >
+                      <Star
+                        size={14}
+                        fill={isStarred ? '#b47d1c' : 'none'}
+                        strokeWidth={1.8}
+                      />
+                      {item.stars || 0}
+                    </button>
+
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => onMarkViewed(item.id)}
+                    >
+                      Open {item.sourceType === 'telegram' ? 'Telegram' : 'Drive'}
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
                 </div>
               );
             })}
