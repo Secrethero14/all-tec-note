@@ -632,6 +632,17 @@ function UploadPanel({ kind, onAdd }) {
           </div>
         </div>
 
+        {occurrences.length === 1 && (
+          <div
+            className="helper-note"
+            style={{ marginTop: -8, marginBottom: 16, color: '#16a34a', fontWeight: 500 }}
+          >
+            ✓ Auto-selected:{' '}
+            {DEPARTMENTS.find((d) => d.id === occurrences[0].dept)?.name || occurrences[0].dept}{' '}
+            ({occurrences[0].dept} &bull; {occurrences[0].levelTerm})
+          </div>
+        )}
+
         {/* Smart Shared-Subject Target Checkboxes */}
         {occurrences.length > 1 && (
           <div className="shared-box">

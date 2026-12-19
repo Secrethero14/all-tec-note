@@ -729,6 +729,17 @@ function StudentSubmitModal({
               </div>
             </div>
 
+            {occurrences.length === 1 && (
+              <div
+                className="helper-note"
+                style={{ marginTop: 0, marginBottom: 14, color: '#16a34a', fontWeight: 500 }}
+              >
+                ✓ Auto-selected:{' '}
+                {DEPARTMENTS.find((d) => d.id === occurrences[0].dept)?.name || occurrences[0].dept}{' '}
+                ({occurrences[0].dept} &bull; {occurrences[0].levelTerm})
+              </div>
+            )}
+
             {occurrences.length > 1 && (
               <div className="shared-box" style={{ marginBottom: 14 }}>
                 <div className="shared-box-header">
