@@ -332,17 +332,26 @@ function UploadPanel({ kind, onAdd }) {
   }, [dept, levelTerm, subject]);
 
   const [campusId, setCampusId] = useState('PTEC');
+  const [isAllTec, setIsAllTec] = useState(false);
   const selectedCampus = useMemo(
     () => CAMPUSES.find((c) => c.id === campusId) || CAMPUSES[0],
     [campusId]
   );
 
-  const [session, setSession] = useState(selectedCampus.sessions[0]);
+  const availableSessions = useMemo(
+    () =>
+      isAllTec
+        ? ['All Sessions', '21-22', '22-23', '23-24', '24-25', '25-26']
+        : selectedCampus.sessions,
+    [isAllTec, selectedCampus]
+  );
+
+  const [session, setSession] = useState(availableSessions[0]);
   useEffect(() => {
-    if (!selectedCampus.sessions.includes(session)) {
-      setSession(selectedCampus.sessions[0]);
+    if (!availableSessions.includes(session)) {
+      setSession(availableSessions[0]);
     }
-  }, [selectedCampus, session]);
+  }, [availableSessions, session]);
 
   const [ctNumber, setCtNumber] = useState('CT-1');
   const [sourceType, setSourceType] = useState(
@@ -381,11 +390,12 @@ function UploadPanel({ kind, onAdd }) {
     e.preventDefault();
     if (!link.trim()) return;
 
+    const campusLabel = isAllTec ? 'All TEC' : selectedCampus.name;
+
     const finalTitle =
-      title.trim() ||
-      (kind === 'ct'
-        ? `${subject} ${ctNumber} (${session})`
-        : `${subject} Note`);
+      kind === 'ct'
+        ? `${subject} • ${ctNumber} (${session})`
+        : title.trim() || `${subject} Note`;
 
     const resolvedTargets =
       kind === 'note'
@@ -404,7 +414,7 @@ function UploadPanel({ kind, onAdd }) {
       title: finalTitle,
       sourceType,
       link: link.trim(),
-      campus: selectedCampus.name,
+      campus: campusLabel,
       session: kind === 'ct' ? session : undefined,
       ctNumber: kind === 'ct' ? ctNumber : undefined,
       uploader: publishedBy.trim() || 'Admin',
@@ -531,9 +541,20 @@ function UploadPanel({ kind, onAdd }) {
         <div className="form-grid">
           <div className="form-group">
             <label>Campus</label>
+            {kind === 'ct' && (
+              <label className="checkbox-row" style={{ padding: '4px 2px', marginBottom: 4 }}>
+                <input
+                  type="checkbox"
+                  checked={isAllTec}
+                  onChange={(e) => setIsAllTec(e.target.checked)}
+                />
+                <span>All TEC (সব ক্যাম্পাস একসাথে)</span>
+              </label>
+            )}
             <select
               className="form-control"
               value={campusId}
+              disabled={kind === 'ct' && isAllTec}
               onChange={(e) => setCampusId(e.target.value)}
             >
               {CAMPUSES.map((c) => (
@@ -544,7 +565,7 @@ function UploadPanel({ kind, onAdd }) {
             </select>
           </div>
 
-          {kind === 'ct' && (
+          {kind === 'ct' ? (
             <>
               <div className="form-group">
                 <label>Session</label>
@@ -553,7 +574,7 @@ function UploadPanel({ kind, onAdd }) {
                   value={session}
                   onChange={(e) => setSession(e.target.value)}
                 >
-                  {selectedCampus.sessions.map((s) => (
+                  {availableSessions.map((s) => (
                     <option key={s} value={s}>
                       {s}
                     </option>
@@ -570,25 +591,22 @@ function UploadPanel({ kind, onAdd }) {
                 >
                   <option value="CT-1">CT-1</option>
                   <option value="CT-2">CT-2</option>
+                  <option value="CT-1 & CT-2">CT-1 &amp; CT-2 (Combined)</option>
                 </select>
               </div>
             </>
+          ) : (
+            <div className="form-group">
+              <label>Title</label>
+              <input
+                type="text"
+                className="form-control"
+                placeholder={`e.g. ${subject} Handnote, CT Solve, or CT Math Solve`}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
           )}
-
-          <div className="form-group">
-            <label>Title</label>
-            <input
-              type="text"
-              className="form-control"
-              placeholder={
-                kind === 'ct'
-                  ? `e.g. ${subject} ${ctNumber} (${session})`
-                  : `e.g. ${subject} Chapter 1-3 Handnote`
-              }
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </div>
         </div>
 
         {/* Link Source */}
@@ -703,9 +721,9 @@ function StudentExplorer({ items, viewedIds, onMarkViewed }) {
 
       // CT Questions: match department + levelTerm
       if (item.dept !== dept || item.levelTerm !== levelTerm) return false;
-      if (campusFilter !== 'ALL' && item.campus !== campusFilter) return false;
-      if (sessionFilter !== 'ALL' && item.session !== sessionFilter) return false;
-      if (ctFilter !== 'ALL' && item.ctNumber !== ctFilter) return false;
+      if (campusFilter !== 'ALL' && item.campus !== campusFilter && item.campus !== 'All TEC') return false;
+      if (sessionFilter !== 'ALL' && item.session !== sessionFilter && item.session !== 'All Sessions') return false;
+      if (ctFilter !== 'ALL' && item.ctNumber !== ctFilter && item.ctNumber !== 'CT-1 & CT-2') return false;
       return true;
     });
   }, [
@@ -813,6 +831,7 @@ function StudentExplorer({ items, viewedIds, onMarkViewed }) {
                 onChange={(e) => setCampusFilter(e.target.value)}
               >
                 <option value="ALL">All Campuses</option>
+                <option value="All TEC">All TEC (Combined)</option>
                 {CAMPUSES.map((c) => (
                   <option key={c.id} value={c.name}>
                     {c.name}
