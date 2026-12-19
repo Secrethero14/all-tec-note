@@ -74,6 +74,18 @@ const SOLVE_FORMATS = [
   'Topic-wise / Other',
 ];
 
+const MY_PROFILE_KEY = 'tec_notes_my_profile_v1';
+
+function loadSavedProfile() {
+  try {
+    const raw = localStorage.getItem(MY_PROFILE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 function targetKey(t) {
   return `${t.dept}::${t.levelTerm}`;
 }
@@ -101,6 +113,7 @@ export default function ResourceForm({
   defaultSubject = '',
   defaultLink = '',
   existingLinks = [],
+  contributorProfiles = [],
   onKindChange,
   onSubmitItem,
 }) {
@@ -194,16 +207,63 @@ export default function ResourceForm({
   const [link, setLink] = useState(defaultLink);
   const [title, setTitle] = useState('');
 
-  const [uploaderName, setUploaderName] = useState(isAdmin ? 'Admin' : '');
-  const [uploaderCampus, setUploaderCampus] = useState('');
-  const [uploaderSession, setUploaderSession] = useState('');
-  const [uploaderLT, setUploaderLT] = useState('');
+  const savedProfile = useMemo(() => (isAdmin ? null : loadSavedProfile()), [isAdmin]);
+
+  const [uploaderName, setUploaderName] = useState(
+    isAdmin ? 'Admin' : savedProfile?.name || ''
+  );
+  const [uploaderCampus, setUploaderCampus] = useState(
+    isAdmin ? '' : savedProfile?.campusId || ''
+  );
+  const [studentId, setStudentId] = useState(
+    isAdmin ? '' : savedProfile?.studentId || ''
+  );
+  const [uploaderSession, setUploaderSession] = useState(
+    isAdmin ? '' : savedProfile?.session || ''
+  );
+  const [uploaderLT, setUploaderLT] = useState(
+    isAdmin ? '' : savedProfile?.levelTerm || ''
+  );
+  const [profileAutoFilled, setProfileAutoFilled] = useState(Boolean(savedProfile));
   const [validationError, setValidationError] = useState('');
 
   const uploaderSelectedCampus = useMemo(
     () => CAMPUSES.find((c) => c.id === uploaderCampus) || null,
     [uploaderCampus]
   );
+
+  // Auto-fill contributor info when Campus + Student ID matches a known profile
+  useEffect(() => {
+    if (isAdmin) return;
+    const cleanId = studentId.trim().toLowerCase();
+    if (!uploaderSelectedCampus || !cleanId) return;
+
+    const match = contributorProfiles.find(
+      (p) =>
+        p.campus?.toLowerCase() === uploaderSelectedCampus.name.toLowerCase() &&
+        p.studentId?.toLowerCase() === cleanId
+    );
+    if (match) {
+      if (match.name) setUploaderName(match.name);
+      if (match.session) setUploaderSession(match.session);
+      if (match.levelTerm) setUploaderLT(match.levelTerm);
+      setProfileAutoFilled(true);
+    }
+  }, [isAdmin, uploaderSelectedCampus, studentId, contributorProfiles]);
+
+  const handleClearSavedProfile = () => {
+    try {
+      localStorage.removeItem(MY_PROFILE_KEY);
+    } catch {
+      // ignore
+    }
+    setUploaderCampus('');
+    setStudentId('');
+    setUploaderName('');
+    setUploaderSession('');
+    setUploaderLT('');
+    setProfileAutoFilled(false);
+  };
 
   const privateLinkDetected =
     sourceType === 'telegram' && isPrivateTelegramLink(link);
@@ -257,9 +317,19 @@ export default function ResourceForm({
     setSolvedUpTo('');
     setTitle('');
     setLink('');
-    setUploaderCampus('');
-    setUploaderSession('');
-    setUploaderLT('');
+    if (!isAdmin && savedProfile) {
+      setUploaderCampus(savedProfile.campusId || '');
+      setStudentId(savedProfile.studentId || '');
+      setUploaderName(savedProfile.name || '');
+      setUploaderSession(savedProfile.session || '');
+      setUploaderLT(savedProfile.levelTerm || '');
+    } else if (!isAdmin) {
+      setUploaderCampus('');
+      setStudentId('');
+      setUploaderName('');
+      setUploaderSession('');
+      setUploaderLT('');
+    }
     setSourceType('telegram');
     setValidationError('');
     if (onKindChange) onKindChange(newKind);
@@ -324,6 +394,18 @@ export default function ResourceForm({
         setValidationError('দয়া করে Solve Type সিলেক্ট করুন।');
         return;
       }
+      if (!uploaderCampus) {
+        setValidationError('Section 3-এ আপনার Campus সিলেক্ট করুন।');
+        return;
+      }
+      if (!studentId.trim()) {
+        setValidationError('Section 3-এ আপনার Student ID / Roll লিখুন।');
+        return;
+      }
+      if (!uploaderName.trim()) {
+        setValidationError('Section 3-এ আপনার Name লিখুন।');
+        return;
+      }
     }
     if (!link.trim() || privateLinkDetected || duplicateLinkDetected) return;
 
@@ -360,15 +442,39 @@ export default function ResourceForm({
     const finalTitle =
       kind === 'ct' ? defaultTitleMap.ct : title.trim() || defaultTitleMap[kind];
 
-    const uploaderExtra =
-      kind === 'ct'
-        ? [uploaderCampus].filter(Boolean).join(' • ')
-        : [uploaderSession, uploaderLT].filter(Boolean).join(' • ');
+    const cleanStudentId = studentId.trim();
+    const uploaderCampusName = uploaderSelectedCampus?.name || '';
+    const uploaderExtra = [
+      uploaderCampusName,
+      cleanStudentId ? `ID: ${cleanStudentId}` : '',
+      uploaderSession,
+      uploaderLT,
+    ]
+      .filter(Boolean)
+      .join(' • ');
 
     const baseName = uploaderName.trim() || (isAdmin ? 'Admin' : 'Student');
-    const finalUploader = uploaderExtra
-      ? `${baseName} (${uploaderExtra})`
-      : baseName;
+    const finalUploader =
+      !isAdmin && uploaderExtra ? `${baseName} (${uploaderExtra})` : baseName;
+
+    // Save student's info on this device for instant auto-fill next time
+    if (!isAdmin && uploaderCampus && cleanStudentId && uploaderName.trim()) {
+      try {
+        localStorage.setItem(
+          MY_PROFILE_KEY,
+          JSON.stringify({
+            campusId: uploaderCampus,
+            campus: uploaderCampusName,
+            studentId: cleanStudentId,
+            name: baseName,
+            session: uploaderSession,
+            levelTerm: uploaderLT,
+          })
+        );
+      } catch {
+        // ignore
+      }
+    }
 
     onSubmitItem({
       id: `item-${Date.now()}`,
@@ -399,6 +505,10 @@ export default function ResourceForm({
           ? solvedUpTo.trim()
           : undefined,
       authorName: baseName,
+      studentId: !isAdmin ? cleanStudentId : undefined,
+      authorCampus: !isAdmin ? uploaderCampusName : undefined,
+      authorSession: !isAdmin && uploaderSession ? uploaderSession : undefined,
+      authorLT: !isAdmin && uploaderLT ? uploaderLT : undefined,
       uploader: finalUploader,
       targets: resolvedTargets,
       status: isAdmin ? 'approved' : 'pending',
@@ -934,63 +1044,87 @@ export default function ResourceForm({
 
       {/* Section 3: Uploader Identity */}
       <div className="form-section" style={{ marginBottom: 16 }}>
-        <div className="form-section-title">
-          3. {isAdmin ? 'Published By' : 'Your Info'}
+        <div
+          className="form-section-title"
+          style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}
+        >
+          <span>3. {isAdmin ? 'Published By' : 'Your Info (Unique Campus + Student ID)'}</span>
+          {!isAdmin && (uploaderCampus || studentId || uploaderName) && (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              style={{ fontSize: '0.72rem', padding: '3px 8px' }}
+              onClick={handleClearSavedProfile}
+            >
+              Clear Info
+            </button>
+          )}
         </div>
 
+        {!isAdmin && profileAutoFilled && (
+          <div
+            className="helper-note"
+            style={{ marginTop: 0, marginBottom: 10, color: '#16a34a', fontWeight: 500 }}
+          >
+            ✓ আপনার প্রোফাইল অটো-ফিল হয়েছে (অন্য কেউ আপলোড করলে Clear Info চাপুন)।
+          </div>
+        )}
+
         <div className="form-grid" style={{ marginBottom: 0 }}>
+          {!isAdmin && (
+            <>
+              <div className="form-group">
+                <label>Your Campus</label>
+                <select
+                  required
+                  className="form-control"
+                  value={uploaderCampus}
+                  onChange={(e) => {
+                    setUploaderCampus(e.target.value);
+                    setUploaderSession('');
+                    setProfileAutoFilled(false);
+                  }}
+                >
+                  <option value="">Tap to select Campus</option>
+                  {CAMPUSES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Student ID / Roll</label>
+                <input
+                  type="text"
+                  required
+                  className="form-control"
+                  value={studentId}
+                  onChange={(e) => {
+                    setStudentId(e.target.value);
+                    setProfileAutoFilled(false);
+                  }}
+                  placeholder="e.g. 220115"
+                />
+              </div>
+            </>
+          )}
+
           <div className="form-group">
-            <label>{isAdmin ? 'Published By' : 'Your Name (Optional)'}</label>
+            <label>{isAdmin ? 'Published By' : 'Your Name'}</label>
             <input
               type="text"
+              required={!isAdmin}
               className="form-control"
               value={uploaderName}
               onChange={(e) => setUploaderName(e.target.value)}
-              placeholder={isAdmin ? 'Admin name' : 'e.g. Rahim'}
+              placeholder={isAdmin ? 'Admin name' : 'e.g. Nefaur'}
             />
           </div>
 
-          {!isAdmin && kind === 'ct' && (
-            <div className="form-group">
-              <label>Your Campus (Optional)</label>
-              <select
-                className="form-control"
-                value={uploaderCampus}
-                onChange={(e) => setUploaderCampus(e.target.value)}
-              >
-                <option value="">Tap to select Campus</option>
-                {CAMPUSES.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {!isAdmin && kind !== 'ct' && (
+          {!isAdmin && (
             <>
-              {(kind === 'note' || kind === 'pyq_solve') && (
-                <div className="form-group">
-                  <label>Your Campus (Optional)</label>
-                  <select
-                    className="form-control"
-                    value={uploaderCampus}
-                    onChange={(e) => {
-                      setUploaderCampus(e.target.value);
-                      setUploaderSession('');
-                    }}
-                  >
-                    <option value="">Tap to select Campus</option>
-                    {CAMPUSES.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
               <div className="form-group">
                 <label>Your Session / Batch (Optional)</label>
                 <select

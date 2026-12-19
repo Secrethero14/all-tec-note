@@ -17,6 +17,7 @@ create table if not exists public.resources (
   solve_format text,
   solved_up_to text,
   author_name text,
+  student_id text,
   uploader text not null default 'Student',
   file_unique_id text,
   file_size bigint,
@@ -50,6 +51,33 @@ insert into public.campus_sessions (campus_id, campus_name, sessions, is_new, so
   ('STEC', 'STEC', '["24-25","25-26"]'::jsonb, true, 9),
   ('MTEC', 'MTEC', '["24-25","25-26"]'::jsonb, true, 10)
 on conflict (campus_id) do nothing;
+
+create table if not exists public.contributors (
+  campus text not null,
+  student_id text not null,
+  name text not null,
+  session text,
+  level_term text,
+  updated_at timestamptz not null default now(),
+  primary key (campus, student_id)
+);
+
+alter table public.contributors enable row level security;
+
+drop policy if exists "Public read contributors" on public.contributors;
+create policy "Public read contributors"
+  on public.contributors for select
+  using (true);
+
+drop policy if exists "Public upsert contributors" on public.contributors;
+create policy "Public upsert contributors"
+  on public.contributors for insert
+  with check (true);
+
+drop policy if exists "Public update contributors" on public.contributors;
+create policy "Public update contributors"
+  on public.contributors for update
+  using (true);
 
 create table if not exists public.site_stats (
   id text primary key,

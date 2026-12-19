@@ -77,6 +77,14 @@ function getAuthorName(item) {
   return raw.split('(')[0].trim() || 'Student';
 }
 
+function getContributorKey(item) {
+  const campus = item.authorCampus || item.campus || '';
+  if (item.studentId && campus) {
+    return `${campus}::${item.studentId}`;
+  }
+  return `name::${getAuthorName(item)}`;
+}
+
 function readPortalFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const cat = RESOURCE_CATEGORIES.some((c) => c.id === params.get('cat'))
@@ -221,22 +229,50 @@ export default function StudentPortal({
     return () => window.removeEventListener('popstate', onPopState);
   }, [resetFilters]);
 
-  // Top Contributors aggregation (Personal + Campus)
+  // Top Contributors aggregation (Personal keyed uniquely by Campus + Student ID, plus Campus)
   const contributors = useMemo(() => {
     const map = new Map();
     for (const item of items) {
       const name = getAuthorName(item);
       if (!name || name === 'Student') continue;
-      const prev = map.get(name) || { name, count: 0, stars: 0, views: 0 };
+      const key = getContributorKey(item);
+      const prev = map.get(key) || {
+        key,
+        name,
+        studentId: item.studentId || '',
+        campus: item.authorCampus || (item.studentId ? item.campus : ''),
+        count: 0,
+        stars: 0,
+        views: 0,
+      };
       prev.count += 1;
       prev.stars += item.stars || 0;
       prev.views += item.views || 0;
-      map.set(name, prev);
+      map.set(key, prev);
     }
     return Array.from(map.values()).sort((a, b) => {
       if (b.count !== a.count) return b.count - a.count;
       return b.stars - a.stars;
     });
+  }, [items]);
+
+  const contributorProfiles = useMemo(() => {
+    const map = new Map();
+    for (const item of items) {
+      const campus = item.authorCampus || (item.studentId ? item.campus : '');
+      if (!campus || !item.studentId) continue;
+      const key = `${campus}::${item.studentId}`.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          campus,
+          studentId: item.studentId,
+          name: getAuthorName(item),
+          session: item.authorSession || '',
+          levelTerm: item.authorLT || '',
+        });
+      }
+    }
+    return Array.from(map.values());
   }, [items]);
 
   const campusStats = useMemo(() => {
@@ -292,15 +328,19 @@ export default function StudentPortal({
       }
     }
     const authorMatches = contributors
-      .filter((c) => c.name.toLowerCase().includes(q))
-      .slice(0, 3)
+      .filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          (c.studentId && c.studentId.toLowerCase().includes(q))
+      )
+      .slice(0, 4)
       .map((c) => ({ type: 'author', ...c }));
     return [...authorMatches, ...matches.slice(0, 10)];
   }, [searchQuery, contributors]);
 
   const handleSelectSearchResult = (res) => {
     if (res.type === 'author') {
-      navigateTo({ author: res.name });
+      navigateTo({ author: res.key });
       setSearchQuery('');
       return;
     }
@@ -485,6 +525,7 @@ export default function StudentPortal({
           defaultSubject=""
           defaultLink={initialSubmitLink || ''}
           existingLinks={existingLinks}
+          contributorProfiles={contributorProfiles}
           onKindChange={(newKind) => {
             setShareTab(newKind);
             const updated = {
@@ -511,13 +552,24 @@ export default function StudentPortal({
     );
   }
 
-  // Dedicated Contributor Profile view (?author=Nefaur)
+  // Dedicated Contributor Profile view (?author=PTEC::220115 or ?author=name::Admin)
   if (selectedAuthor) {
     const authorItems = items
-      .filter(
-        (i) => getAuthorName(i).toLowerCase() === selectedAuthor.toLowerCase()
-      )
+      .filter((i) => {
+        const key = getContributorKey(i);
+        return (
+          key.toLowerCase() === selectedAuthor.toLowerCase() ||
+          getAuthorName(i).toLowerCase() === selectedAuthor.toLowerCase()
+        );
+      })
       .sort((a, b) => (b.stars || 0) - (a.stars || 0));
+    const displayAuthor = authorItems[0]
+      ? getAuthorName(authorItems[0])
+      : selectedAuthor.replace(/^name::/, '');
+    const displaySub =
+      authorItems[0]?.studentId && authorItems[0]?.authorCampus
+        ? `${authorItems[0].authorCampus} • ID: ${authorItems[0].studentId}`
+        : '';
     const totalAuthorStars = authorItems.reduce(
       (sum, i) => sum + (i.stars || 0),
       0
@@ -539,7 +591,9 @@ export default function StudentPortal({
               Home
             </button>
             <ChevronRight size={14} />
-            <span className="breadcrumb-current">Contributor: {selectedAuthor}</span>
+            <span className="breadcrumb-current">
+              Contributor: {displayAuthor} {displaySub ? `(${displaySub})` : ''}
+            </span>
           </div>
 
           <button
@@ -561,7 +615,8 @@ export default function StudentPortal({
         <div className="card-header">
           <h2 className="card-title">
             <User size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            All Resources by {selectedAuthor}
+            All Resources by {displayAuthor}
+            {displaySub ? ` — ${displaySub}` : ''}
           </h2>
           <p className="card-subtitle">
             {authorItems.length} Uploads &bull; {totalAuthorStars} Stars &bull;{' '}
@@ -719,7 +774,7 @@ export default function StudentPortal({
                         type="button"
                         className="author-link"
                         onClick={() =>
-                          navigateTo({ author: getAuthorName(item) })
+                          navigateTo({ author: getContributorKey(item) })
                         }
                       >
                         {item.uploader}
@@ -778,22 +833,38 @@ export default function StudentPortal({
               Notes, CT Questions, PYQ Solves, CT Solves, Slides &amp; Suggestions across 10 TEC Campuses.
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() =>
-              navigateTo({
-                cat: selectedCategory,
-                dept: selectedDept,
-                lt: selectedLT,
-                sub: selectedSubject,
-                share: true,
-              })
-            }
-          >
-            <Plus size={16} />
-            Share Your Resources
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {!selectedCategory && (contributors.length > 0 || campusStats.length > 0) && (
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  document
+                    .getElementById('top-contributors-section')
+                    ?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                <Award size={16} />
+                Top Contributors
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                navigateTo({
+                  cat: selectedCategory,
+                  dept: selectedDept,
+                  lt: selectedLT,
+                  sub: selectedSubject,
+                  share: true,
+                })
+              }
+            >
+              <Plus size={16} />
+              Share Your Resources
+            </button>
+          </div>
         </div>
 
         {submitSuccess && (
@@ -819,12 +890,15 @@ export default function StudentPortal({
             {searchResults.map((res, idx) =>
               res.type === 'author' ? (
                 <button
-                  key={`author-${res.name}-${idx}`}
+                  key={`author-${res.key}-${idx}`}
                   type="button"
                   className="subject-card"
                   onClick={() => handleSelectSearchResult(res)}
                 >
-                  <h4>Contributor: {res.name}</h4>
+                  <h4>
+                    Contributor: {res.name}
+                    {res.studentId ? ` (${res.campus} • ${res.studentId})` : ''}
+                  </h4>
                   <div className="subject-meta">
                     <span>{res.count} Uploads</span>
                     <span>&bull;</span>
@@ -881,7 +955,7 @@ export default function StudentPortal({
           </section>
 
           {(contributors.length > 0 || campusStats.length > 0) && (
-            <section className="leaderboard-card">
+            <section id="top-contributors-section" className="leaderboard-card">
               <div className="shared-box-header" style={{ marginBottom: 10 }}>
                 <h4>
                   <Award size={17} color="#2563eb" />
@@ -916,16 +990,21 @@ export default function StudentPortal({
                   <div className="leaderboard-list">
                     {contributors.slice(0, 6).map((c, idx) => (
                       <button
-                        key={c.name}
+                        key={c.key}
                         type="button"
                         className="leaderboard-item"
-                        onClick={() => navigateTo({ author: c.name })}
+                        onClick={() => navigateTo({ author: c.key })}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <span className="rank-badge">#{idx + 1}</span>
                           <div>
                             <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
-                              {c.name}
+                              {c.name}{' '}
+                              {c.studentId ? (
+                                <span style={{ fontWeight: 400, fontSize: '0.76rem', color: '#64748b' }}>
+                                  ({c.campus} &bull; {c.studentId})
+                                </span>
+                              ) : null}
                             </div>
                             <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
                               {c.count} Uploads &bull; {c.stars} Stars
@@ -1392,7 +1471,7 @@ export default function StudentPortal({
                               type="button"
                               className="author-link"
                               onClick={() =>
-                                navigateTo({ author: getAuthorName(item) })
+                                navigateTo({ author: getContributorKey(item) })
                               }
                             >
                               {item.uploader}
