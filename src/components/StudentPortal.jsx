@@ -17,6 +17,7 @@ import {
   CURRICULUM,
   DEPARTMENTS,
   LEVEL_TERMS,
+  formatSubjectLabel,
   getSubjectOccurrences,
   getSubjectsByLevelTerm,
 } from '../data/curriculum';
@@ -89,7 +90,7 @@ export default function StudentPortal({
     for (const d of DEPARTMENTS) {
       for (const lt of LEVEL_TERMS) {
         for (const sub of CURRICULUM[d.id][lt]) {
-          if (sub.toLowerCase().includes(q)) {
+          if (formatSubjectLabel(sub).toLowerCase().includes(q)) {
             matches.push({ dept: d.id, deptName: d.name, levelTerm: lt, subject: sub });
           }
         }
@@ -187,7 +188,7 @@ export default function StudentPortal({
                 className="subject-card"
                 onClick={() => handleSelectSearchResult(res)}
               >
-                <h4>{res.subject}</h4>
+                <h4>{formatSubjectLabel(res.subject)}</h4>
                 <div className="subject-meta">
                   <span>{res.dept}</span>
                   <span>&bull;</span>
@@ -254,7 +255,7 @@ export default function StudentPortal({
                 className={`subject-card ${selectedSubject === sub ? 'selected' : ''}`}
                 onClick={() => setSelectedSubject(sub)}
               >
-                <h4>{sub}</h4>
+                <h4>{formatSubjectLabel(sub)}</h4>
                 <div className="subject-meta">
                   <span>{noteCount} Notes</span>
                   <span>&bull;</span>
@@ -333,7 +334,7 @@ export default function StudentPortal({
         {subjectItems.length === 0 ? (
           <div className="empty-state">
             No {resourceTab === 'note' ? 'notes' : 'CT questions'} uploaded for{' '}
-            <strong>{selectedSubject}</strong> yet. Have one? Click{' '}
+            <strong>{formatSubjectLabel(selectedSubject)}</strong> yet. Have one? Click{' '}
             <strong>Share a Note or CT</strong> above!
           </div>
         ) : (
@@ -700,7 +701,7 @@ function StudentSubmitModal({
                 >
                   {availableSubjects.map((sub) => (
                     <option key={sub} value={sub}>
-                      {sub}
+                      {formatSubjectLabel(sub)}
                     </option>
                   ))}
                 </select>

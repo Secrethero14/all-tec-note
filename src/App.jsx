@@ -20,6 +20,7 @@ import {
   CURRICULUM,
   DEPARTMENTS,
   LEVEL_TERMS,
+  formatSubjectLabel,
   getAllUniqueSubjects,
   getSubjectOccurrences,
 } from './data/curriculum';
@@ -624,7 +625,7 @@ function UploadPanel({ kind, onAdd }) {
             >
               {availableSubjects.map((sub) => (
                 <option key={sub} value={sub}>
-                  {sub}
+                  {formatSubjectLabel(sub)}
                 </option>
               ))}
             </select>
@@ -932,7 +933,7 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
                 className={`subject-card ${selectedSubject === sub ? 'selected' : ''}`}
                 onClick={() => setSelectedSubject(sub)}
               >
-                <h4>{sub}</h4>
+                <h4>{formatSubjectLabel(sub)}</h4>
                 <div className="subject-meta">
                   <span>{noteCount} Notes</span>
                   <span>&bull;</span>
