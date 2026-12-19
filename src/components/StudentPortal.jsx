@@ -360,9 +360,9 @@ export default function StudentPortal({
         <ResourceForm
           isAdmin={false}
           initialKind={selectedCategory || 'note'}
-          defaultDept={initialSubmitDept || selectedDept || 'YE'}
-          defaultLT={initialSubmitLT || selectedLT || 'L1-T1'}
-          defaultSubject={selectedSubject || ''}
+          defaultDept={initialSubmitLink ? initialSubmitDept || '' : ''}
+          defaultLT={initialSubmitLink ? initialSubmitLT || '' : ''}
+          defaultSubject=""
           defaultLink={initialSubmitLink || ''}
           onSubmitItem={(newItem) => {
             onSubmitPending(newItem);

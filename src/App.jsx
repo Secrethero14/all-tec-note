@@ -451,14 +451,16 @@ export default function App() {
                 <ResourceForm
                   isAdmin={true}
                   defaultDept={
+                    urlParams.get('link') &&
                     DEPARTMENTS.some((d) => d.id === urlParams.get('dept'))
                       ? urlParams.get('dept')
-                      : 'YE'
+                      : ''
                   }
                   defaultLT={
+                    urlParams.get('link') &&
                     LEVEL_TERMS.includes(urlParams.get('lt'))
                       ? urlParams.get('lt')
-                      : 'L1-T1'
+                      : ''
                   }
                   defaultLink={urlParams.get('link') || ''}
                   onSubmitItem={(item) => {

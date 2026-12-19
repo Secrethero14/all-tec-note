@@ -85,8 +85,8 @@ export default function ResourceForm({
   isAdmin = false,
   initialKind = 'note',
   lockKind = false,
-  defaultDept = 'YE',
-  defaultLT = 'L1-T1',
+  defaultDept = '',
+  defaultLT = '',
   defaultSubject = '',
   defaultLink = '',
   onSubmitItem,
@@ -104,27 +104,26 @@ export default function ResourceForm({
   const isDeptFirst = kind === 'ct';
 
   const availableSubjects = useMemo(() => {
+    if (!levelTerm) return [];
     if (isDeptFirst) {
+      if (!dept) return [];
       return ['All Subjects', ...(CURRICULUM[dept]?.[levelTerm] || [])];
     }
     return getSubjectsByLevelTerm(levelTerm);
   }, [isDeptFirst, dept, levelTerm]);
 
-  const [subject, setSubject] = useState(() =>
-    availableSubjects.includes(defaultSubject)
-      ? defaultSubject
-      : availableSubjects[0] || ''
-  );
+  const [subject, setSubject] = useState(defaultSubject);
 
   useEffect(() => {
-    if (!availableSubjects.includes(subject)) {
-      setSubject(availableSubjects[0] || '');
+    if (subject && !availableSubjects.includes(subject)) {
+      setSubject('');
     }
   }, [availableSubjects, subject]);
 
   const occurrences = useMemo(() => {
     if (!subject) return [];
     if (kind === 'ct' && subject === 'All Subjects') {
+      if (!dept || !levelTerm) return [];
       const currentSubs = CURRICULUM[dept]?.[levelTerm] || [];
       return DEPARTMENTS.filter(
         (d) =>
@@ -141,49 +140,38 @@ export default function ResourceForm({
     return all;
   }, [subject, kind, dept, levelTerm]);
 
+  // Core subjects (only 1 occurrence) auto-select; shared subjects (> 1) start UNCHECKED!
   const [selectedTargets, setSelectedTargets] = useState([]);
 
   useEffect(() => {
-    if (kind === 'ct') {
-      setSelectedTargets([`${dept}::${levelTerm}`]);
-      return;
-    }
-    if (occurrences.length === 0) {
+    if (occurrences.length === 1) {
+      setSelectedTargets([targetKey(occurrences[0])]);
+    } else {
       setSelectedTargets([]);
-      return;
     }
-    const matching = occurrences
-      .filter((o) => o.levelTerm === levelTerm)
-      .map(targetKey);
-    setSelectedTargets(
-      matching.length > 0 ? matching : [targetKey(occurrences[0])]
-    );
-  }, [kind, dept, levelTerm, subject, occurrences]);
+  }, [occurrences]);
 
-  const [campusId, setCampusId] = useState('PTEC');
+  const [campusId, setCampusId] = useState('');
   const [isAllTec, setIsAllTec] = useState(false);
   const selectedCampus = useMemo(
-    () => CAMPUSES.find((c) => c.id === campusId) || CAMPUSES[0],
+    () => CAMPUSES.find((c) => c.id === campusId) || null,
     [campusId]
   );
 
-  const availableSessions = useMemo(
-    () =>
-      isAllTec
-        ? ['21-22', '22-23', '23-24', '24-25', '25-26']
-        : selectedCampus.sessions,
-    [isAllTec, selectedCampus]
-  );
+  const availableSessions = useMemo(() => {
+    if (isAllTec) return ['21-22', '22-23', '23-24', '24-25', '25-26'];
+    return selectedCampus ? selectedCampus.sessions : [];
+  }, [isAllTec, selectedCampus]);
 
-  const [session, setSession] = useState(availableSessions[0]);
+  const [session, setSession] = useState('');
   useEffect(() => {
-    if (!availableSessions.includes(session)) {
-      setSession(availableSessions[0]);
+    if (session && !availableSessions.includes(session)) {
+      setSession('');
     }
   }, [availableSessions, session]);
 
-  const [ctNumber, setCtNumber] = useState('CT-1');
-  const [solveFormat, setSolveFormat] = useState(SOLVE_FORMATS[0]);
+  const [ctNumber, setCtNumber] = useState('');
+  const [solveFormat, setSolveFormat] = useState('');
   const [solvedUpTo, setSolvedUpTo] = useState('');
 
   const [sourceType, setSourceType] = useState(
@@ -196,6 +184,12 @@ export default function ResourceForm({
   const [uploaderCampus, setUploaderCampus] = useState('');
   const [uploaderSession, setUploaderSession] = useState('');
   const [uploaderLT, setUploaderLT] = useState('');
+  const [validationError, setValidationError] = useState('');
+
+  const uploaderSelectedCampus = useMemo(
+    () => CAMPUSES.find((c) => c.id === uploaderCampus) || null,
+    [uploaderCampus]
+  );
 
   const privateLinkDetected =
     sourceType === 'telegram' && isPrivateTelegramLink(link);
@@ -203,48 +197,108 @@ export default function ResourceForm({
   const toggleTarget = (occ) => {
     const key = targetKey(occ);
     setSelectedTargets((prev) =>
-      prev.includes(key)
-        ? prev.length > 1
-          ? prev.filter((k) => k !== key)
-          : prev
-        : [...prev, key]
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
     );
+    setValidationError('');
   };
 
   const handleSelectAllTargets = () => {
     const allKeys = occurrences.map(targetKey);
     const allSelected = allKeys.every((k) => selectedTargets.includes(k));
-    if (allSelected) {
-      if (kind === 'ct') {
-        setSelectedTargets([`${dept}::${levelTerm}`]);
-      } else {
-        const matching = occurrences
-          .filter((o) => o.levelTerm === levelTerm)
-          .map(targetKey);
-        setSelectedTargets(
-          matching.length > 0 ? matching : [targetKey(occurrences[0])]
-        );
-      }
-    } else {
-      setSelectedTargets(allKeys);
-    }
+    setSelectedTargets(allSelected ? [] : allKeys);
+    setValidationError('');
   };
 
   const botUsername = (
     import.meta.env.VITE_BOT_USERNAME || 'TECNotesArchiveBot'
   ).replace(/^@/, '');
-  const botStartParam = isDeptFirst
-    ? `${dept}_${levelTerm.replace('-', '_')}`
-    : `${occurrences[0]?.dept || 'YE'}_${levelTerm.replace('-', '_')}`;
-  const telegramDeepLink = `https://t.me/${botUsername}?start=${botStartParam}`;
+  const botStartParam =
+    dept && levelTerm
+      ? `${dept}_${levelTerm.replace('-', '_')}`
+      : levelTerm
+      ? `${occurrences[0]?.dept || 'YE'}_${levelTerm.replace('-', '_')}`
+      : '';
+  const telegramDeepLink = botStartParam
+    ? `https://t.me/${botUsername}?start=${botStartParam}`
+    : `https://t.me/${botUsername}`;
+
+  const handleKindChange = (newKind) => {
+    setKind(newKind);
+    setDept('');
+    setLevelTerm('');
+    setSubject('');
+    setSelectedTargets([]);
+    setCampusId('');
+    setIsAllTec(false);
+    setSession('');
+    setCtNumber('');
+    setSolveFormat('');
+    setSolvedUpTo('');
+    setTitle('');
+    setLink('');
+    setUploaderCampus('');
+    setUploaderSession('');
+    setUploaderLT('');
+    setSourceType('telegram');
+    setValidationError('');
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!link.trim() || privateLinkDetected) return;
+    setValidationError('');
+
+    if (isDeptFirst && !dept) {
+      setValidationError('দয়া করে Department সিলেক্ট করুন।');
+      return;
+    }
+    if (!levelTerm) {
+      setValidationError('দয়া করে Level & Term সিলেক্ট করুন।');
+      return;
+    }
+    if (!subject) {
+      setValidationError('দয়া করে Subject সিলেক্ট করুন।');
+      return;
+    }
+    if (occurrences.length > 1 && selectedTargets.length === 0) {
+      setValidationError(
+        'দয়া করে কমপক্ষে একটি Department ও Term-এর চেকবক্সে টিক দিন!'
+      );
+      return;
+    }
 
     const usesAllTecCheckbox = kind === 'ct' || kind === 'ct_solve';
+    if (
+      (kind === 'ct' ||
+        kind === 'ct_solve' ||
+        kind === 'slide' ||
+        kind === 'suggestion') &&
+      !(usesAllTecCheckbox && isAllTec) &&
+      !campusId
+    ) {
+      setValidationError('দয়া করে Campus সিলেক্ট করুন।');
+      return;
+    }
+    if (
+      (kind === 'ct' || kind === 'ct_solve' || kind === 'suggestion') &&
+      !session
+    ) {
+      setValidationError('দয়া করে Session সিলেক্ট করুন।');
+      return;
+    }
+    if ((kind === 'ct' || kind === 'ct_solve') && !ctNumber) {
+      setValidationError('দয়া করে CT Number সিলেক্ট করুন।');
+      return;
+    }
+    if (kind === 'pyq_solve' && !solveFormat) {
+      setValidationError('দয়া করে Solve Type সিলেক্ট করুন।');
+      return;
+    }
+    if (!link.trim() || privateLinkDetected) return;
+
     const resourceCampus =
-      usesAllTecCheckbox && isAllTec ? 'All TEC' : selectedCampus.name;
+      usesAllTecCheckbox && isAllTec
+        ? 'All TEC'
+        : selectedCampus?.name || uploaderSelectedCampus?.name || 'Not specified';
 
     const resolvedTargets = selectedTargets.map((key) => {
       const [d, lt] = key.split('::');
@@ -266,9 +320,7 @@ export default function ResourceForm({
     };
 
     const finalTitle =
-      kind === 'ct'
-        ? defaultTitleMap.ct
-        : title.trim() || defaultTitleMap[kind];
+      kind === 'ct' ? defaultTitleMap.ct : title.trim() || defaultTitleMap[kind];
 
     const uploaderExtra =
       kind === 'ct'
@@ -308,23 +360,7 @@ export default function ResourceForm({
       createdAt: new Date().toISOString().slice(0, 10),
     });
 
-    setLink('');
-    setTitle('');
-    setSolvedUpTo('');
-  };
-
-  const handleKindChange = (newKind) => {
-    setKind(newKind);
-    setDept(defaultDept);
-    setLevelTerm(defaultLT);
-    setSubject('');
-    setTitle('');
-    setLink('');
-    setSolvedUpTo('');
-    setIsAllTec(false);
-    setCtNumber('CT-1');
-    setSolveFormat(SOLVE_FORMATS[0]);
-    setSourceType('telegram');
+    handleKindChange(kind);
   };
 
   return (
@@ -378,10 +414,12 @@ export default function ResourceForm({
             <div className="form-group">
               <label>Department</label>
               <select
+                required
                 className="form-control"
                 value={dept}
                 onChange={(e) => setDept(e.target.value)}
               >
+                <option value="">Tap to select Department</option>
                 {DEPARTMENTS.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.short} — {d.name}
@@ -394,10 +432,12 @@ export default function ResourceForm({
           <div className="form-group">
             <label>Level &amp; Term</label>
             <select
+              required
               className="form-control"
               value={levelTerm}
               onChange={(e) => setLevelTerm(e.target.value)}
             >
+              <option value="">Tap to select Level &amp; Term</option>
               {LEVEL_TERMS.map((lt) => (
                 <option key={lt} value={lt}>
                   {lt}
@@ -409,10 +449,19 @@ export default function ResourceForm({
           <div className="form-group">
             <label>Subject</label>
             <select
+              required
               className="form-control"
               value={subject}
+              disabled={availableSubjects.length === 0}
               onChange={(e) => setSubject(e.target.value)}
             >
+              <option value="">
+                {availableSubjects.length === 0
+                  ? isDeptFirst
+                    ? 'Select Department & Level-Term first'
+                    : 'Select Level & Term first'
+                  : 'Tap to select Subject'}
+              </option>
               {availableSubjects.map((sub) => (
                 <option key={sub} value={sub}>
                   {sub === 'All Subjects'
@@ -442,8 +491,8 @@ export default function ResourceForm({
               <h4>
                 <Layers size={15} color="#2563eb" />
                 {kind === 'ct'
-                  ? `একই টার্মের (${levelTerm}) অন্য ডিপার্টমেন্টেও সেম প্রশ্ন হলে টিক দিন:`
-                  : 'এটি কোন কোন ডিপার্টমেন্ট ও টার্মের জন্য উপযোগী?'}
+                  ? `একই টার্মের (${levelTerm}) কোন কোন ডিপার্টমেন্টের জন্য? (কমপক্ষে ১টি টিক দিন)`
+                  : 'এটি কোন কোন ডিপার্টমেন্ট ও টার্মের জন্য উপযোগী? (কমপক্ষে ১টি টিক দিন)'}
               </h4>
             </div>
             <div className="checkbox-list">
@@ -486,7 +535,7 @@ export default function ResourceForm({
               type="text"
               required
               className="form-control"
-              placeholder={`e.g. ${subject} Chapter 1-3 Handnote`}
+              placeholder="e.g. Chapter 1-3 Handnote"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
@@ -506,11 +555,13 @@ export default function ResourceForm({
                 <span>All TEC (সব ক্যাম্পাস একসাথে)</span>
               </label>
               <select
+                required={!isAllTec}
                 className="form-control"
                 value={campusId}
                 disabled={isAllTec}
                 onChange={(e) => setCampusId(e.target.value)}
               >
+                <option value="">Tap to select Campus</option>
                 {CAMPUSES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -522,10 +573,17 @@ export default function ResourceForm({
             <div className="form-group">
               <label>Session</label>
               <select
+                required
                 className="form-control"
                 value={session}
+                disabled={availableSessions.length === 0}
                 onChange={(e) => setSession(e.target.value)}
               >
+                <option value="">
+                  {availableSessions.length === 0
+                    ? 'Select Campus first'
+                    : 'Tap to select Session'}
+                </option>
                 {availableSessions.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -537,10 +595,12 @@ export default function ResourceForm({
             <div className="form-group">
               <label>CT Number</label>
               <select
+                required
                 className="form-control"
                 value={ctNumber}
                 onChange={(e) => setCtNumber(e.target.value)}
               >
+                <option value="">Tap to select CT</option>
                 <option value="CT-1">CT-1</option>
                 <option value="CT-2">CT-2</option>
                 <option value="CT-1 & CT-2">CT-1 &amp; CT-2 (Combined)</option>
@@ -554,7 +614,7 @@ export default function ResourceForm({
                   type="text"
                   required
                   className="form-control"
-                  placeholder={`e.g. ${subject} CT Math Solve`}
+                  placeholder="e.g. CT Math Solve"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
@@ -568,10 +628,12 @@ export default function ResourceForm({
             <div className="form-group">
               <label>Solve Type</label>
               <select
+                required
                 className="form-control"
                 value={solveFormat}
                 onChange={(e) => setSolveFormat(e.target.value)}
               >
+                <option value="">Tap to select Solve Type</option>
                 {SOLVE_FORMATS.map((fmt) => (
                   <option key={fmt} value={fmt}>
                     {fmt}
@@ -598,7 +660,7 @@ export default function ResourceForm({
                 type="text"
                 required
                 className="form-control"
-                placeholder={`e.g. ${subject} Full PYQ Solve`}
+                placeholder="e.g. Full PYQ Solve"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -611,10 +673,12 @@ export default function ResourceForm({
             <div className="form-group">
               <label>Campus (কোন ক্যাম্পাসের স্যারের স্লাইড?)</label>
               <select
+                required
                 className="form-control"
                 value={campusId}
                 onChange={(e) => setCampusId(e.target.value)}
               >
+                <option value="">Tap to select Campus</option>
                 {CAMPUSES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -629,7 +693,7 @@ export default function ResourceForm({
                 type="text"
                 required
                 className="form-control"
-                placeholder={`e.g. ${subject} Lecture 1-5 Slides`}
+                placeholder="e.g. Lecture 1-5 Slides"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -642,10 +706,12 @@ export default function ResourceForm({
             <div className="form-group">
               <label>Suggestion Campus</label>
               <select
+                required
                 className="form-control"
                 value={campusId}
                 onChange={(e) => setCampusId(e.target.value)}
               >
+                <option value="">Tap to select Campus</option>
                 {CAMPUSES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -657,11 +723,18 @@ export default function ResourceForm({
             <div className="form-group">
               <label>Session</label>
               <select
+                required
                 className="form-control"
                 value={session}
+                disabled={availableSessions.length === 0}
                 onChange={(e) => setSession(e.target.value)}
               >
-                {selectedCampus.sessions.map((s) => (
+                <option value="">
+                  {availableSessions.length === 0
+                    ? 'Select Campus first'
+                    : 'Tap to select Session'}
+                </option>
+                {availableSessions.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
@@ -675,7 +748,7 @@ export default function ResourceForm({
                 type="text"
                 required
                 className="form-control"
-                placeholder={`e.g. ${subject} Final Suggestion`}
+                placeholder="e.g. Final Exam Suggestion"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
@@ -775,7 +848,7 @@ export default function ResourceForm({
                 value={uploaderCampus}
                 onChange={(e) => setUploaderCampus(e.target.value)}
               >
-                <option value="">Select Campus</option>
+                <option value="">Tap to select Campus</option>
                 {CAMPUSES.map((c) => (
                   <option key={c.id} value={c.name}>
                     {c.name}
@@ -789,12 +862,16 @@ export default function ResourceForm({
             <>
               {(kind === 'note' || kind === 'pyq_solve') && (
                 <div className="form-group">
-                  <label>Your Campus</label>
+                  <label>Your Campus (Optional)</label>
                   <select
                     className="form-control"
-                    value={campusId}
-                    onChange={(e) => setCampusId(e.target.value)}
+                    value={uploaderCampus}
+                    onChange={(e) => {
+                      setUploaderCampus(e.target.value);
+                      setUploaderSession('');
+                    }}
                   >
+                    <option value="">Tap to select Campus</option>
                     {CAMPUSES.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -811,8 +888,12 @@ export default function ResourceForm({
                   value={uploaderSession}
                   onChange={(e) => setUploaderSession(e.target.value)}
                 >
-                  <option value="">Select Session</option>
-                  {selectedCampus.sessions.map((s) => (
+                  <option value="">Tap to select Session</option>
+                  {(
+                    uploaderSelectedCampus?.sessions ||
+                    selectedCampus?.sessions ||
+                    ['21-22', '22-23', '23-24', '24-25', '25-26']
+                  ).map((s) => (
                     <option key={s} value={s}>
                       {s}
                     </option>
@@ -827,7 +908,7 @@ export default function ResourceForm({
                   value={uploaderLT}
                   onChange={(e) => setUploaderLT(e.target.value)}
                 >
-                  <option value="">Select Level-Term</option>
+                  <option value="">Tap to select Level &amp; Term</option>
                   {LEVEL_TERMS.map((lt) => (
                     <option key={lt} value={lt}>
                       {lt}
@@ -839,6 +920,12 @@ export default function ResourceForm({
           )}
         </div>
       </div>
+
+      {validationError && (
+        <div className="alert-danger" style={{ marginTop: 0, marginBottom: 14 }}>
+          {validationError}
+        </div>
+      )}
 
       <button
         type="submit"
