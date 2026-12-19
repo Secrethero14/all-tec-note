@@ -62,19 +62,19 @@ export default async function handler(req, res) {
         chat_id: chatId,
         parse_mode: 'Markdown',
         text:
-          `স্বাগতম! আপনার নোট বা CT প্রশ্নের *PDF* অথবা *ছবি* এই চ্যাটে পাঠিয়ে দিন।` +
+          `স্বাগতম! আপনার নোট বা CT প্রশ্নের *PDF, PPTX (স্লাইড), ডকুমেন্ট অথবা ছবি* এই চ্যাটে পাঠিয়ে দিন।` +
           contextText +
           `\n\nফাইল পাঠানোর সাথে সাথেই আমি পাবলিক লিঙ্ক দিয়ে দেব।`,
       });
       return res.status(200).json({ ok: true });
     }
 
-    // 2. Handle uploaded file (PDF/Document or Photo)
+    // 2. Handle uploaded file (PDF, PPTX, Document, or Photo)
     const hasFile = Boolean(message.document || message.photo);
     if (!hasFile) {
       await tgCall(token, 'sendMessage', {
         chat_id: chatId,
-        text: 'দয়া করে একটি PDF ফাইল বা ছবি পাঠান।',
+        text: 'দয়া করে একটি PDF, PPTX (স্লাইড), ডকুমেন্ট অথবা ছবি পাঠান।',
       });
       return res.status(200).json({ ok: true });
     }
@@ -107,13 +107,20 @@ export default async function handler(req, res) {
 
     await tgCall(token, 'sendMessage', {
       chat_id: chatId,
-      parse_mode: 'Markdown',
-      text: `আপনার ফাইলটি পাবলিক হয়েছে!\n\n*Live Link:*\n\`${liveLink}\``,
+      disable_web_page_preview: true,
+      text:
+        `আপনার পাঠানো ফাইলটির পাবলিক লিংক ক্রিয়েট করা হয়েছে।\n` +
+        `নিচের লিংকটি কপি করুন অথবা Return to Website বাটনে ক্লিক করুন:\n\n` +
+        `${liveLink}`,
       reply_markup: {
         inline_keyboard: [
           [
             {
-              text: '🌐 Return to Website (Auto-fill Link)',
+              text: '📋 Copy Link',
+              copy_text: { text: liveLink },
+            },
+            {
+              text: '🌐 Return to Website',
               url: returnUrl.toString(),
             },
           ],

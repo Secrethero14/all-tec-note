@@ -800,7 +800,7 @@ function StudentSubmitModal({
                   <ExternalLink size={12} />
                 </a>
                 <span className="helper-note" style={{ marginTop: 0 }}>
-                  Send your PDF or photo to the bot &amp; paste the live link here.
+                  Send your PDF, PPTX, or photo to the bot &amp; paste the live link here.
                 </span>
               </div>
             ) : (
