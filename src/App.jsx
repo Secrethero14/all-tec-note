@@ -23,6 +23,7 @@ import {
   getAllUniqueSubjects,
   getSubjectOccurrences,
 } from './data/curriculum';
+import StudentPortal from './components/StudentPortal';
 
 const STORAGE_KEY = 'tec_notes_hub_items_v1';
 const VIEWED_KEY = 'tec_notes_hub_viewed_v1';
@@ -166,6 +167,11 @@ function targetKey(t) {
 }
 
 export default function App() {
+  const urlParams = useMemo(() => new URLSearchParams(window.location.search), []);
+  const startsInAdmin =
+    window.location.pathname.startsWith('/admin') || urlParams.get('admin') === '1';
+
+  const [mode, setMode] = useState(startsInAdmin ? 'admin' : 'student');
   const [activeTab, setActiveTab] = useState('upload-note');
   const [items, setItems] = useState(loadInitialItems);
   const [viewedIds, setViewedIds] = useState(loadViewedIds);
@@ -205,9 +211,13 @@ export default function App() {
     setItems((prev) => [newItem, ...prev]);
   };
 
-  const handleUpdateStatus = (id, status) => {
+  const handleUpdateStatus = (id, status, updatedTitle) => {
     setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status } : item))
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, status, title: updatedTitle ?? item.title }
+          : item
+      )
     );
   };
 
@@ -255,111 +265,157 @@ export default function App() {
             </div>
           </div>
 
-          <nav className="nav-tabs">
+          {mode === 'student' ? (
             <button
               type="button"
-              className={`nav-tab ${activeTab === 'upload-note' ? 'active' : ''}`}
-              onClick={() => setActiveTab('upload-note')}
+              className="btn btn-outline btn-sm"
+              onClick={() => setMode('admin')}
             >
-              <FileText size={16} />
-              Upload Note
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'upload-ct' ? 'active' : ''}`}
-              onClick={() => setActiveTab('upload-ct')}
-            >
-              <HelpCircle size={16} />
-              Upload CT Question
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'browse' ? 'active' : ''}`}
-              onClick={() => setActiveTab('browse')}
-            >
-              <FolderOpen size={16} />
-              Browse
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'manage' ? 'active' : ''}`}
-              onClick={() => setActiveTab('manage')}
-            >
-              <ShieldCheck size={16} />
-              Manage Queue
+              <ShieldCheck size={15} />
+              Admin Panel
               {pendingCount > 0 && (
                 <span className="badge-count">{pendingCount}</span>
               )}
             </button>
-          </nav>
+          ) : (
+            <nav className="nav-tabs">
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'upload-note' ? 'active' : ''}`}
+                onClick={() => setActiveTab('upload-note')}
+              >
+                <FileText size={16} />
+                Upload Note
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'upload-ct' ? 'active' : ''}`}
+                onClick={() => setActiveTab('upload-ct')}
+              >
+                <HelpCircle size={16} />
+                Upload CT Question
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'browse' ? 'active' : ''}`}
+                onClick={() => setActiveTab('browse')}
+              >
+                <FolderOpen size={16} />
+                Browse
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'manage' ? 'active' : ''}`}
+                onClick={() => setActiveTab('manage')}
+              >
+                <ShieldCheck size={16} />
+                Manage Queue
+                {pendingCount > 0 && (
+                  <span className="badge-count">{pendingCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                className="nav-tab"
+                onClick={() => setMode('student')}
+              >
+                <BookOpen size={16} />
+                Student View
+              </button>
+            </nav>
+          )}
         </div>
       </header>
 
       <main className="main-container">
-        <section className="stats-row">
-          <div className="stat-card">
-            <div className="stat-icon">
-              <Layers size={20} />
-            </div>
-            <div>
-              <div className="stat-value">{totalUniqueSubjects}</div>
-              <div className="stat-label">Unique Theory Subjects</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon">
-              <Building2 size={20} />
-            </div>
-            <div>
-              <div className="stat-value">{CAMPUSES.length}</div>
-              <div className="stat-label">TEC Campuses</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon">
-              <FileText size={20} />
-            </div>
-            <div>
-              <div className="stat-value">
-                {items.filter((i) => i.kind === 'note' && i.status === 'approved').length}
-              </div>
-              <div className="stat-label">Published Notes</div>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon">
-              <HelpCircle size={20} />
-            </div>
-            <div>
-              <div className="stat-value">
-                {items.filter((i) => i.kind === 'ct' && i.status === 'approved').length}
-              </div>
-              <div className="stat-label">Published CT Questions</div>
-            </div>
-          </div>
-        </section>
-
-        {activeTab === 'upload-note' && (
-          <UploadPanel kind="note" onAdd={handleAddItem} />
-        )}
-        {activeTab === 'upload-ct' && (
-          <UploadPanel kind="ct" onAdd={handleAddItem} />
-        )}
-        {activeTab === 'browse' && (
-          <StudentExplorer
+        {mode === 'student' ? (
+          <StudentPortal
             items={items.filter((i) => i.status === 'approved')}
             viewedIds={viewedIds}
             starredIds={starredIds}
             onMarkViewed={handleMarkViewed}
             onToggleStar={handleToggleStar}
+            onSubmitPending={handleAddItem}
+            initialSubmitLink={urlParams.get('link') || ''}
+            initialSubmitDept={
+              DEPARTMENTS.some((d) => d.id === urlParams.get('dept'))
+                ? urlParams.get('dept')
+                : undefined
+            }
+            initialSubmitLT={
+              LEVEL_TERMS.includes(urlParams.get('lt'))
+                ? urlParams.get('lt')
+                : undefined
+            }
           />
-        )}
-        {activeTab === 'manage' && (
-          <ManagePanel
-            items={items}
-            onUpdateStatus={handleUpdateStatus}
-            onDelete={handleDelete}
-          />
+        ) : (
+          <>
+            <section className="stats-row">
+              <div className="stat-card">
+                <div className="stat-icon">
+                  <Layers size={20} />
+                </div>
+                <div>
+                  <div className="stat-value">{totalUniqueSubjects}</div>
+                  <div className="stat-label">Unique Theory Subjects</div>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon">
+                  <Building2 size={20} />
+                </div>
+                <div>
+                  <div className="stat-value">{CAMPUSES.length}</div>
+                  <div className="stat-label">TEC Campuses</div>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon">
+                  <FileText size={20} />
+                </div>
+                <div>
+                  <div className="stat-value">
+                    {items.filter((i) => i.kind === 'note' && i.status === 'approved').length}
+                  </div>
+                  <div className="stat-label">Published Notes</div>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon">
+                  <HelpCircle size={20} />
+                </div>
+                <div>
+                  <div className="stat-value">
+                    {items.filter((i) => i.kind === 'ct' && i.status === 'approved').length}
+                  </div>
+                  <div className="stat-label">Published CT Questions</div>
+                </div>
+              </div>
+            </section>
+
+            {activeTab === 'upload-note' && (
+              <UploadPanel kind="note" onAdd={handleAddItem} />
+            )}
+            {activeTab === 'upload-ct' && (
+              <UploadPanel kind="ct" onAdd={handleAddItem} />
+            )}
+            {activeTab === 'browse' && (
+              <StudentExplorer
+                items={items.filter((i) => i.status === 'approved')}
+                viewedIds={viewedIds}
+                starredIds={starredIds}
+                onMarkViewed={handleMarkViewed}
+                onToggleStar={handleToggleStar}
+              />
+            )}
+            {activeTab === 'manage' && (
+              <ManagePanel
+                items={items}
+                onUpdateStatus={handleUpdateStatus}
+                onDelete={handleDelete}
+              />
+            )}
+          </>
         )}
       </main>
     </div>
@@ -1034,12 +1090,14 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
 }
 
 function ManagePanel({ items, onUpdateStatus, onDelete }) {
+  const [editedTitles, setEditedTitles] = useState({});
+
   return (
     <div className="card">
       <div className="card-header">
         <h2 className="card-title">Admin Moderation Queue</h2>
         <p className="card-subtitle">
-          Approve student submissions before they appear publicly, or remove outdated links.
+          Review student submissions, edit note title or coverage if needed, and approve or delete.
         </p>
       </div>
 
@@ -1047,58 +1105,76 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
         <div className="empty-state">No uploads yet.</div>
       ) : (
         <div className="resource-list">
-          {items.map((item) => (
-            <div key={item.id} className="resource-item">
-              <div className="resource-info">
-                <h4>
-                  {item.title}
-                  <span
-                    className={`tag ${
-                      item.status === 'approved' ? 'tag-green' : 'tag-amber'
-                    }`}
-                  >
-                    {item.status === 'approved' ? 'Published' : 'Pending Approval'}
-                  </span>
-                  <span className="tag tag-blue">
-                    {item.kind === 'ct' ? `${item.ctNumber} (${item.session})` : 'Note'}
-                  </span>
-                </h4>
-                <div className="resource-sub">
-                  {item.dept} &bull; {item.levelTerm} &bull; {item.subject} &bull; Campus: {item.campus} &bull; By {item.uploader}
+          {items.map((item) => {
+            const currentTitle = editedTitles[item.id] ?? item.title;
+            return (
+              <div key={item.id} className="resource-item">
+                <div className="resource-info" style={{ flex: 1, minWidth: 240 }}>
+                  <h4>
+                    {item.title}
+                    <span
+                      className={`tag ${
+                        item.status === 'approved' ? 'tag-green' : 'tag-amber'
+                      }`}
+                    >
+                      {item.status === 'approved' ? 'Published' : 'Pending Approval'}
+                    </span>
+                    <span className="tag tag-blue">
+                      {item.kind === 'ct' ? `${item.ctNumber} (${item.session})` : 'Note'}
+                    </span>
+                  </h4>
+                  <div className="resource-sub">
+                    {item.dept} &bull; {item.levelTerm} &bull; {item.subject} &bull; Campus: {item.campus} &bull; By {item.uploader}
+                  </div>
+                  {item.kind === 'note' && item.status !== 'approved' && (
+                    <input
+                      type="text"
+                      className="form-control"
+                      style={{ marginTop: 8, padding: '6px 10px', fontSize: '0.84rem' }}
+                      value={currentTitle}
+                      onChange={(e) =>
+                        setEditedTitles((prev) => ({
+                          ...prev,
+                          [item.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Edit note title / coverage before approving..."
+                    />
+                  )}
                 </div>
-              </div>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <a
-                  href={item.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-outline btn-sm"
-                >
-                  Check Link
-                  <ExternalLink size={13} />
-                </a>
-                {item.status !== 'approved' && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-outline btn-sm"
+                  >
+                    Check Link
+                    <ExternalLink size={13} />
+                  </a>
+                  {item.status !== 'approved' && (
+                    <button
+                      type="button"
+                      className="btn btn-success btn-sm"
+                      onClick={() => onUpdateStatus(item.id, 'approved', currentTitle)}
+                    >
+                      <Check size={14} />
+                      Approve
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="btn btn-success btn-sm"
-                    onClick={() => onUpdateStatus(item.id, 'approved')}
+                    className="btn btn-danger btn-sm"
+                    onClick={() => onDelete(item.id)}
                   >
-                    <Check size={14} />
-                    Approve
+                    <Trash2 size={14} />
+                    Delete
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-danger btn-sm"
-                  onClick={() => onDelete(item.id)}
-                >
-                  <Trash2 size={14} />
-                  Delete
-                </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
