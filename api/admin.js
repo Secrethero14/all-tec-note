@@ -177,10 +177,40 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, item: data });
     }
 
-    if (action === 'approve') {
-      const { id, title } = payload || {};
-      const updates = { status: 'approved' };
-      if (title) updates.title = title;
+    if (action === 'approve' || action === 'update') {
+      const p = payload || {};
+      const { id } = p;
+      if (!id) {
+        return res.status(400).json({ error: 'Resource ID is required' });
+      }
+
+      const updates = {};
+      if (action === 'approve') {
+        updates.status = 'approved';
+      } else if (p.status === 'pending' || p.status === 'approved') {
+        updates.status = p.status;
+      }
+
+      if (p.link !== undefined) {
+        if (!isValidHttpUrl(p.link)) {
+          return res.status(400).json({ error: 'Link must start with http:// or https://' });
+        }
+        updates.link = String(p.link).trim();
+      }
+      if (p.title !== undefined) updates.title = String(p.title || '').slice(0, 300);
+      if (p.kind !== undefined) updates.kind = p.kind;
+      if (p.dept !== undefined) updates.dept = p.dept;
+      if (p.level_term !== undefined) updates.level_term = p.level_term;
+      if (p.subject !== undefined) updates.subject = p.subject;
+      if (Array.isArray(p.targets)) updates.targets = p.targets;
+      if (p.source_type !== undefined) updates.source_type = p.source_type;
+      if (p.campus !== undefined) updates.campus = p.campus || null;
+      if (p.session !== undefined) updates.session = p.session || null;
+      if (p.ct_number !== undefined) updates.ct_number = p.ct_number || null;
+      if (p.note_scope !== undefined) updates.note_scope = p.note_scope || null;
+      if (p.solve_format !== undefined) updates.solve_format = p.solve_format || null;
+      if (p.solved_up_to !== undefined) updates.solved_up_to = p.solved_up_to || null;
+      if (p.uploader !== undefined) updates.uploader = String(p.uploader || 'Student').slice(0, 120);
 
       const { data, error } = await supabase
         .from('resources')

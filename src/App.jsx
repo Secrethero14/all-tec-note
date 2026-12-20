@@ -5,6 +5,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   FileText,
   FolderOpen,
@@ -17,7 +18,9 @@ import {
   Menu,
   MessageCircle,
   Moon,
+  Pencil,
   Plus,
+  Save,
   Settings,
   ShieldCheck,
   Star,
@@ -34,6 +37,7 @@ import {
   LEVEL_TERMS,
   formatSubjectLabel,
   getAllUniqueSubjects,
+  getSubjectsByLevelTerm,
 } from './data/curriculum';
 import {
   dbRowToItem,
@@ -545,6 +549,46 @@ export default function App() {
     }
   };
 
+  const handleAdminUpdate = async (id, updatedFields) => {
+    if (!isSupabaseConfigured) {
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, ...updatedFields } : item
+        )
+      );
+      return { ok: true };
+    }
+    try {
+      const dbPayload = {
+        id,
+        kind: updatedFields.kind,
+        dept: updatedFields.dept,
+        level_term: updatedFields.levelTerm,
+        subject: updatedFields.subject,
+        targets: updatedFields.targets,
+        title: updatedFields.title,
+        source_type: updatedFields.sourceType,
+        link: updatedFields.link,
+        campus: updatedFields.campus || null,
+        session: updatedFields.session || null,
+        ct_number: updatedFields.ctNumber || null,
+        note_scope: updatedFields.noteScope || null,
+        solve_format: updatedFields.solveFormat || null,
+        solved_up_to: updatedFields.solvedUpTo || null,
+        uploader: updatedFields.uploader || 'Student',
+        status: updatedFields.status,
+      };
+      const data = await callAdminApi('update', dbPayload);
+      if (data.item) {
+        const mapped = dbRowToItem(data.item);
+        setItems((prev) => prev.map((i) => (i.id === id ? mapped : i)));
+      }
+      return { ok: true };
+    } catch (err) {
+      return { error: err.message };
+    }
+  };
+
   const handleDelete = async (id) => {
     if (!isSupabaseConfigured) {
       setItems((prev) => prev.filter((item) => item.id !== id));
@@ -883,7 +927,9 @@ export default function App() {
             {activeTab === 'manage' && (
               <ManagePanel
                 items={items}
+                campuses={campuses}
                 onUpdateStatus={handleUpdateStatus}
+                onEditItem={handleAdminUpdate}
                 onDelete={handleDelete}
               />
             )}
@@ -1670,25 +1716,174 @@ function StudentExplorer({
   );
 }
 
-function ManagePanel({ items, onUpdateStatus, onDelete }) {
-  const [editedTitles, setEditedTitles] = useState({});
+function ManagePanel({ items, campuses, onUpdateStatus, onEditItem, onDelete }) {
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [editingId, setEditingId] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [copiedKey, setCopiedKey] = useState('');
   const [openExistingFor, setOpenExistingFor] = useState(null);
+
+  const pendingItems = useMemo(
+    () => items.filter((i) => i.status !== 'approved'),
+    [items]
+  );
+  const publishedItems = useMemo(
+    () => items.filter((i) => i.status === 'approved'),
+    [items]
+  );
+
+  const visibleItems = useMemo(() => {
+    const base =
+      statusFilter === 'pending'
+        ? pendingItems
+        : statusFilter === 'approved'
+        ? publishedItems
+        : [...pendingItems, ...publishedItems];
+    return base;
+  }, [statusFilter, pendingItems, publishedItems]);
+
+  const allSessionsList = useMemo(() => {
+    const set = new Set();
+    for (const c of campuses || CAMPUSES) {
+      for (const s of c.sessions || []) set.add(s);
+    }
+    return Array.from(set);
+  }, [campuses]);
+
+  const copyText = (text, key) => {
+    if (!text) return;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(''), 2000);
+  };
+
+  const buildSharePageUrl = (item) => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://all-tec-note.vercel.app';
+    const params = new URLSearchParams();
+    if (item.kind) params.set('cat', item.kind);
+    if (item.dept) params.set('dept', item.dept);
+    if (item.levelTerm) params.set('lt', item.levelTerm);
+    if (item.subject) params.set('sub', item.subject);
+    return `${origin}/?${params.toString()}`;
+  };
+
+  const startEditing = (item) => {
+    setEditError('');
+    setEditingId(item.id);
+    setDraft({
+      kind: item.kind || 'note',
+      dept: item.dept || 'YE',
+      levelTerm: item.levelTerm || 'L1-T1',
+      subject: item.subject || '',
+      targets: Array.isArray(item.targets) ? item.targets : [],
+      title: item.title || '',
+      sourceType: item.sourceType || 'telegram',
+      link: item.link || '',
+      campus: item.campus || '',
+      session: item.session || '',
+      ctNumber: item.ctNumber || '',
+      noteScope: item.noteScope || '',
+      solveFormat: item.solveFormat || '',
+      solvedUpTo: item.solvedUpTo || '',
+      uploader: item.uploader || 'Student',
+      status: item.status || 'pending',
+    });
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setDraft(null);
+    setEditError('');
+  };
+
+  const handleSaveEdit = async (itemId, forceApprove = false) => {
+    if (!draft) return;
+    const cleanLink = (draft.link || '').trim();
+    if (!/^https?:\/\//i.test(cleanLink)) {
+      setEditError('Link must start with http:// or https://');
+      return;
+    }
+    const cleanTitle = (draft.title || '').trim();
+    if (!cleanTitle) {
+      setEditError('Title cannot be empty.');
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError('');
+    try {
+      const nextSourceType =
+        cleanLink.toLowerCase().includes('drive.google.com')
+          ? 'drive'
+          : cleanLink.toLowerCase().includes('t.me/') || cleanLink.toLowerCase().includes('telegram.')
+          ? 'telegram'
+          : draft.sourceType;
+
+      const updatedTargets =
+        draft.targets && draft.targets.length > 0
+          ? draft.targets
+          : [{ dept: draft.dept, levelTerm: draft.levelTerm }];
+
+      const res = await onEditItem(itemId, {
+        ...draft,
+        title: cleanTitle,
+        link: cleanLink,
+        sourceType: nextSourceType,
+        targets: updatedTargets,
+        status: forceApprove ? 'approved' : draft.status,
+      });
+      if (res?.error) {
+        setEditError(res.error);
+        return;
+      }
+      cancelEditing();
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   return (
     <div className="card">
       <div className="card-header">
         <h2 className="card-title">Admin Moderation Queue</h2>
         <p className="card-subtitle">
-          Review student submissions, check existing files in the same subject, edit title if needed, and approve or delete.
+          Approve, edit any detail (title, file link, category, subject, uploader), copy/share links, or delete submissions.
         </p>
       </div>
 
-      {items.length === 0 ? (
-        <div className="empty-state">No uploads yet.</div>
+      <div className="admin-filter-row">
+        <button
+          type="button"
+          className={`source-tab ${statusFilter === 'all' ? 'active' : ''}`}
+          onClick={() => setStatusFilter('all')}
+        >
+          All ({items.length})
+        </button>
+        <button
+          type="button"
+          className={`source-tab ${statusFilter === 'pending' ? 'active' : ''}`}
+          onClick={() => setStatusFilter('pending')}
+        >
+          Pending ({pendingItems.length})
+        </button>
+        <button
+          type="button"
+          className={`source-tab ${statusFilter === 'approved' ? 'active' : ''}`}
+          onClick={() => setStatusFilter('approved')}
+        >
+          Published ({publishedItems.length})
+        </button>
+      </div>
+
+      {visibleItems.length === 0 ? (
+        <div className="empty-state">No uploads in this view.</div>
       ) : (
         <div className="resource-list">
-          {items.map((item) => {
-            const currentTitle = editedTitles[item.id] ?? item.title;
+          {visibleItems.map((item) => {
+            const isEditing = editingId === item.id && draft;
             const existingInSlot =
               item.status !== 'approved'
                 ? items.filter(
@@ -1701,12 +1896,15 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                   )
                 : [];
             const isExpanded = openExistingFor === item.id;
+            const editSubjects = isEditing
+              ? getSubjectsByLevelTerm(draft.levelTerm)
+              : [];
 
             return (
-              <div key={item.id} className="resource-item">
-                <div className="resource-info" style={{ flex: 1, minWidth: 240 }}>
+              <div key={item.id} className="resource-item" style={{ alignItems: 'stretch' }}>
+                <div className="resource-info" style={{ flex: '1 1 260px', minWidth: 0 }}>
                   <h4>
-                    {item.title}
+                    <span>{item.title}</span>
                     <span
                       className={`tag ${
                         item.status === 'approved' ? 'tag-green' : 'tag-amber'
@@ -1717,9 +1915,9 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                     <span className="tag">
                       {getCategoryLabel(item.kind)}
                     </span>
-                    {(item.kind === 'ct' || item.kind === 'ct_solve') && (
+                    {(item.kind === 'ct' || item.kind === 'ct_solve') && item.ctNumber && (
                       <span className="tag tag-code">
-                        {item.ctNumber} ({item.session})
+                        {item.ctNumber} {item.session ? `(${item.session})` : ''}
                       </span>
                     )}
                     {item.kind === 'pyq_solve' && item.solvedUpTo && (
@@ -1727,23 +1925,307 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                     )}
                   </h4>
                   <div className="resource-sub">
-                    {item.dept} &bull; {item.levelTerm} &bull; {item.subject} &bull; Campus: {item.campus} &bull; By {item.uploader}
+                    {item.dept} &bull; {item.levelTerm} &bull; {item.subject}
+                    {item.campus ? ` • Campus: ${item.campus}` : ''} &bull; By {item.uploader}
                   </div>
-                  {item.kind !== 'ct' && item.status !== 'approved' && (
-                    <input
-                      type="text"
-                      className="form-control"
-                      style={{ marginTop: 8, padding: '6px 10px', fontSize: '0.84rem' }}
-                      value={currentTitle}
-                      onChange={(e) =>
-                        setEditedTitles((prev) => ({
-                          ...prev,
-                          [item.id]: e.target.value,
-                        }))
-                      }
-                      placeholder="Edit title / coverage before approving..."
-                    />
+
+                  {isEditing && (
+                    <div className="admin-edit-box">
+                      {editError && (
+                        <div className="alert-danger" style={{ marginBottom: 10 }}>
+                          {editError}
+                        </div>
+                      )}
+
+                      <div className="form-grid">
+                        <div className="form-group">
+                          <label>Title</label>
+                          <input
+                            type="text"
+                            className="form-control"
+                            value={draft.title}
+                            onChange={(e) =>
+                              setDraft((d) => ({ ...d, title: e.target.value }))
+                            }
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label>Category</label>
+                          <select
+                            className="form-control"
+                            value={draft.kind}
+                            onChange={(e) =>
+                              setDraft((d) => ({ ...d, kind: e.target.value }))
+                            }
+                          >
+                            {RESOURCE_CATEGORIES.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                          <label>File Link (Editable)</label>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <input
+                              type="url"
+                              className="form-control"
+                              style={{ flex: '1 1 220px' }}
+                              value={draft.link}
+                              onChange={(e) =>
+                                setDraft((d) => ({ ...d, link: e.target.value }))
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => copyText(draft.link, `draft-link-${item.id}`)}
+                            >
+                              <Copy size={13} />
+                              {copiedKey === `draft-link-${item.id}` ? 'Copied!' : 'Copy Link'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="form-group">
+                          <label>Department</label>
+                          <select
+                            className="form-control"
+                            value={draft.dept}
+                            onChange={(e) =>
+                              setDraft((d) => ({
+                                ...d,
+                                dept: e.target.value,
+                                targets: [{ dept: e.target.value, levelTerm: d.levelTerm }],
+                              }))
+                            }
+                          >
+                            {DEPARTMENTS.map((dep) => (
+                              <option key={dep.id} value={dep.id}>
+                                {dep.short} — {dep.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label>Level &amp; Term</label>
+                          <select
+                            className="form-control"
+                            value={draft.levelTerm}
+                            onChange={(e) =>
+                              setDraft((d) => ({
+                                ...d,
+                                levelTerm: e.target.value,
+                                targets: [{ dept: d.dept, levelTerm: e.target.value }],
+                              }))
+                            }
+                          >
+                            {LEVEL_TERMS.map((lt) => (
+                              <option key={lt} value={lt}>
+                                {lt}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label>Subject</label>
+                          <select
+                            className="form-control"
+                            value={draft.subject}
+                            onChange={(e) =>
+                              setDraft((d) => ({ ...d, subject: e.target.value }))
+                            }
+                          >
+                            {draft.subject &&
+                              draft.subject !== 'All Subjects' &&
+                              !editSubjects.includes(draft.subject) && (
+                                <option value={draft.subject}>
+                                  {draft.subject}
+                                </option>
+                              )}
+                            {draft.kind === 'ct' && (
+                              <option value="All Subjects">All Subjects</option>
+                            )}
+                            {editSubjects.map((sub) => (
+                              <option key={sub} value={sub}>
+                                {formatSubjectLabel(sub)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label>Campus</label>
+                          <select
+                            className="form-control"
+                            value={draft.campus}
+                            onChange={(e) =>
+                              setDraft((d) => ({ ...d, campus: e.target.value }))
+                            }
+                          >
+                            <option value="">None / Unspecified</option>
+                            <option value="All TEC">All TEC</option>
+                            {(campuses || CAMPUSES).map((c) => (
+                              <option key={c.id} value={c.name}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label>Session</label>
+                          <select
+                            className="form-control"
+                            value={draft.session}
+                            onChange={(e) =>
+                              setDraft((d) => ({ ...d, session: e.target.value }))
+                            }
+                          >
+                            <option value="">None / Optional</option>
+                            {draft.session && !allSessionsList.includes(draft.session) && (
+                              <option value={draft.session}>{draft.session}</option>
+                            )}
+                            {allSessionsList.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label>Uploaded By / Published By</label>
+                          <input
+                            type="text"
+                            className="form-control"
+                            value={draft.uploader}
+                            onChange={(e) =>
+                              setDraft((d) => ({ ...d, uploader: e.target.value }))
+                            }
+                          />
+                        </div>
+
+                        {(draft.kind === 'ct' || draft.kind === 'ct_solve') && (
+                          <div className="form-group">
+                            <label>CT Number</label>
+                            <select
+                              className="form-control"
+                              value={draft.ctNumber}
+                              onChange={(e) =>
+                                setDraft((d) => ({ ...d, ctNumber: e.target.value }))
+                              }
+                            >
+                              <option value="">Select CT</option>
+                              <option value="CT-1">CT-1</option>
+                              <option value="CT-2">CT-2</option>
+                              <option value="CT-1 & CT-2">CT-1 &amp; CT-2</option>
+                            </select>
+                          </div>
+                        )}
+
+                        {draft.kind === 'note' && (
+                          <div className="form-group">
+                            <label>Note Type</label>
+                            <select
+                              className="form-control"
+                              value={draft.noteScope}
+                              onChange={(e) =>
+                                setDraft((d) => ({ ...d, noteScope: e.target.value }))
+                              }
+                            >
+                              <option value="">Unspecified</option>
+                              <option value="Full Subject Note">Full Subject Note</option>
+                              <option value="Chapter / Topic Note">Chapter / Topic Note</option>
+                            </select>
+                          </div>
+                        )}
+
+                        {draft.kind === 'pyq_solve' && (
+                          <>
+                            <div className="form-group">
+                              <label>Solve Type</label>
+                              <select
+                                className="form-control"
+                                value={draft.solveFormat}
+                                onChange={(e) =>
+                                  setDraft((d) => ({ ...d, solveFormat: e.target.value }))
+                                }
+                              >
+                                <option value="">Unspecified</option>
+                                <option value="Year-wise Solve">Year-wise Solve</option>
+                                <option value="Chapter-wise Solve">Chapter-wise Solve</option>
+                                <option value="Topic-wise / Other">Topic-wise / Other</option>
+                              </select>
+                            </div>
+                            <div className="form-group">
+                              <label>Solved Up To</label>
+                              <input
+                                type="text"
+                                className="form-control"
+                                value={draft.solvedUpTo}
+                                onChange={(e) =>
+                                  setDraft((d) => ({ ...d, solvedUpTo: e.target.value }))
+                                }
+                                placeholder="e.g. Up to 2024"
+                              />
+                            </div>
+                          </>
+                        )}
+
+                        <div className="form-group">
+                          <label>Status</label>
+                          <select
+                            className="form-control"
+                            value={draft.status}
+                            onChange={(e) =>
+                              setDraft((d) => ({ ...d, status: e.target.value }))
+                            }
+                          >
+                            <option value="pending">Pending Approval</option>
+                            <option value="approved">Published</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="admin-action-row" style={{ marginTop: 12 }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={savingEdit}
+                          onClick={() => handleSaveEdit(item.id, false)}
+                        >
+                          <Save size={14} />
+                          {savingEdit ? 'Saving...' : 'Save Changes'}
+                        </button>
+                        {item.status !== 'approved' && (
+                          <button
+                            type="button"
+                            className="btn btn-success btn-sm"
+                            disabled={savingEdit}
+                            onClick={() => handleSaveEdit(item.id, true)}
+                          >
+                            <Check size={14} />
+                            Save &amp; Approve
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          disabled={savingEdit}
+                          onClick={cancelEditing}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
                   )}
+
                   {existingInSlot.length > 0 && (
                     <div style={{ marginTop: 8 }}>
                       <button
@@ -1796,21 +2278,47 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div className="admin-action-row">
                   <a
                     href={safeHref(item.link)}
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-outline btn-sm"
                   >
-                    Check Link
+                    Open File
                     <ExternalLink size={13} />
                   </a>
-                  {item.status !== 'approved' && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => copyText(item.link, `file-${item.id}`)}
+                    title="Copy file link to share with uploader or users"
+                  >
+                    <Copy size={13} />
+                    {copiedKey === `file-${item.id}` ? 'Copied!' : 'Copy File Link'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => copyText(buildSharePageUrl(item), `page-${item.id}`)}
+                    title="Copy website link for this resource"
+                  >
+                    <Copy size={13} />
+                    {copiedKey === `page-${item.id}` ? 'Copied!' : 'Share Page'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => (isEditing ? cancelEditing() : startEditing(item))}
+                  >
+                    <Pencil size={13} />
+                    {isEditing ? 'Close Edit' : 'Edit'}
+                  </button>
+                  {item.status !== 'approved' && !isEditing && (
                     <button
                       type="button"
                       className="btn btn-success btn-sm"
-                      onClick={() => onUpdateStatus(item.id, 'approved', currentTitle)}
+                      onClick={() => onUpdateStatus(item.id, 'approved', item.title)}
                     >
                       <Check size={14} />
                       Approve
@@ -1819,7 +2327,11 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                   <button
                     type="button"
                     className="btn btn-danger btn-sm"
-                    onClick={() => onDelete(item.id)}
+                    onClick={() => {
+                      if (window.confirm(`Delete "${item.title}"?`)) {
+                        onDelete(item.id);
+                      }
+                    }}
                   >
                     <Trash2 size={14} />
                     Delete

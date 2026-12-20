@@ -1107,7 +1107,7 @@ export default function StudentPortal({
           <input
             type="text"
             className="search-input"
-            placeholder="Search any subject or contributor (e.g. NTF, ACYM, Math-1, Nefaur)..."
+            placeholder="Search any subject or contributor (e.g. NTF, ACYM, Math-1)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />

@@ -1156,7 +1156,7 @@ export default function ResourceForm({
               className="form-control"
               value={uploaderName}
               onChange={(e) => setUploaderName(e.target.value)}
-              placeholder={isAdmin ? 'Admin name' : 'e.g. Nefaur'}
+              placeholder={isAdmin ? 'Admin name' : 'e.g. Your Name'}
             />
           </div>
 
