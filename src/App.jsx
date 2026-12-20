@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   BookOpen,
   Building2,
   Check,
@@ -8,12 +9,16 @@ import {
   FileText,
   FolderOpen,
   HelpCircle,
+  Home,
   Layers,
+  Menu,
+  Plus,
   ShieldCheck,
   Star,
   Trash2,
   Upload,
   Users,
+  X,
 } from 'lucide-react';
 import {
   CAMPUSES,
@@ -30,6 +35,7 @@ const STORAGE_KEY = 'tec_notes_hub_items_v1';
 const VIEWED_KEY = 'tec_notes_hub_viewed_v1';
 const STARRED_KEY = 'tec_notes_hub_starred_v1';
 const VISITOR_KEY = 'tec_notes_hub_visitors_v1';
+const VISITOR_DATE_KEY = 'tec_notes_hub_visit_date_v1';
 
 function TwoEyesIcon({ size = 16 }) {
   return (
@@ -214,14 +220,22 @@ export default function App() {
   const [adminSuccessMsg, setAdminSuccessMsg] = useState('');
   const [visitorCount, setVisitorCount] = useState(0);
   const [displayVisitors, setDisplayVisitors] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Track visitor count (seeded locally until Supabase connects)
+  // Track unique daily visitor count (never increments on page refresh)
   useEffect(() => {
     let target = 1;
     try {
+      const today = new Date().toISOString().slice(0, 10);
       const prev = parseInt(localStorage.getItem(VISITOR_KEY) || '0', 10);
-      target = (Number.isFinite(prev) ? prev : 0) + 1;
-      localStorage.setItem(VISITOR_KEY, String(target));
+      const lastDate = localStorage.getItem(VISITOR_DATE_KEY);
+      if (lastDate !== today) {
+        target = (Number.isFinite(prev) ? prev : 0) + 1;
+        localStorage.setItem(VISITOR_KEY, String(target));
+        localStorage.setItem(VISITOR_DATE_KEY, today);
+      } else {
+        target = Number.isFinite(prev) && prev > 0 ? prev : 1;
+      }
     } catch {
       target = 1;
     }
@@ -246,7 +260,12 @@ export default function App() {
   }, [visitorCount]);
 
   useEffect(() => {
-    const onPopState = () => {
+    const onPopState = (e) => {
+      // If drawer was open, mobile Back closes the drawer first
+      if (drawerOpen && !e.state?.drawerOpen) {
+        setDrawerOpen(false);
+        return;
+      }
       const p = new URLSearchParams(window.location.search);
       const isAdm =
         window.location.pathname.startsWith('/admin') || p.get('admin') === '1';
@@ -258,7 +277,33 @@ export default function App() {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [drawerOpen]);
+
+  const openDrawer = () => {
+    window.history.pushState(
+      { ...(window.history.state || {}), drawerOpen: true },
+      '',
+      window.location.href
+    );
+    setDrawerOpen(true);
+  };
+
+  const closeDrawer = () => {
+    if (window.history.state?.drawerOpen) {
+      window.history.back();
+      return;
+    }
+    setDrawerOpen(false);
+  };
+
+  const navigateFromDrawer = (detail) => {
+    setDrawerOpen(false);
+    // Replace the drawer history state so Back from destination doesn't reopen drawer
+    if (window.history.state?.drawerOpen) {
+      window.history.replaceState({}, '', window.location.href);
+    }
+    window.dispatchEvent(new CustomEvent('tec-portal-nav', { detail }));
+  };
 
   const switchMode = (nextMode) => {
     if (nextMode === 'admin') {
@@ -367,13 +412,11 @@ export default function App() {
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              onClick={() => switchMode('admin')}
+              aria-label="Open menu"
+              onClick={() => (drawerOpen ? closeDrawer() : openDrawer())}
+              style={{ padding: '7px 10px' }}
             >
-              <ShieldCheck size={15} />
-              Admin Panel
-              {pendingCount > 0 && (
-                <span className="badge-count">{pendingCount}</span>
-              )}
+              <Menu size={19} />
             </button>
           ) : (
             <nav className="nav-tabs">
@@ -551,13 +594,58 @@ export default function App() {
       <footer className="app-footer">
         <div className="footer-inner">
           <span>TEC Notes &amp; CT Hub &bull; Built for all 10 TEC Campuses</span>
-          <span className="visitor-pill" title="Total site visits">
+          <span className="visitor-pill" title="Unique daily visitors">
             <span className="visitor-dot" />
             <Users size={14} />
             Total Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
           </span>
         </div>
       </footer>
+
+      {mode === 'student' && drawerOpen && (
+        <div className="drawer-backdrop" onClick={closeDrawer}>
+          <aside className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-header">
+              <strong>Menu</strong>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Close menu"
+                onClick={closeDrawer}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="drawer-nav-btn"
+              onClick={() => navigateFromDrawer({})}
+            >
+              <Home size={17} />
+              Home
+            </button>
+
+            <button
+              type="button"
+              className="drawer-nav-btn"
+              onClick={() => navigateFromDrawer({ leaderboard: true })}
+            >
+              <Award size={17} />
+              Top Contributors
+            </button>
+
+            <button
+              type="button"
+              className="drawer-nav-btn"
+              onClick={() => navigateFromDrawer({ share: true })}
+            >
+              <Plus size={17} />
+              Share Your Resources
+            </button>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

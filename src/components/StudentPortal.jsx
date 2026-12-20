@@ -97,19 +97,32 @@ function readPortalFromUrl() {
   const sub = params.get('sub') || null;
   const author = params.get('author') || null;
   const campus = params.get('campus') || null;
+  const leaderboard = params.get('leaderboard') === '1';
   const share = params.get('share') === '1' || Boolean(params.get('link'));
   const shareTab = RESOURCE_CATEGORIES.some((c) => c.id === params.get('tab'))
     ? params.get('tab')
     : null;
-  return { cat, dept, lt, sub, author, campus, share, shareTab };
+  return { cat, dept, lt, sub, author, campus, leaderboard, share, shareTab };
 }
 
-function buildPortalUrl({ cat, dept, lt, sub, author, campus, share, shareTab }) {
+function buildPortalUrl({
+  cat,
+  dept,
+  lt,
+  sub,
+  author,
+  campus,
+  leaderboard,
+  share,
+  shareTab,
+}) {
   const params = new URLSearchParams();
   if (author) {
     params.set('author', author);
   } else if (campus) {
     params.set('campus', campus);
+  } else if (leaderboard) {
+    params.set('leaderboard', '1');
   } else if (share) {
     params.set('share', '1');
     if (shareTab) params.set('tab', shareTab);
@@ -157,6 +170,9 @@ export default function StudentPortal({
   const [selectedCampusView, setSelectedCampusView] = useState(
     initialSubmitLink ? null : initialRoute.campus
   );
+  const [showLeaderboard, setShowLeaderboard] = useState(
+    initialSubmitLink ? false : initialRoute.leaderboard
+  );
   const [leaderboardTab, setLeaderboardTab] = useState('personal');
 
   // Filters inside Subject view
@@ -191,6 +207,7 @@ export default function StudentPortal({
         sub: next.sub ?? null,
         author: next.author ?? null,
         campus: next.campus ?? null,
+        leaderboard: Boolean(next.leaderboard),
         share: Boolean(next.share),
         shareTab: next.shareTab ?? (next.share ? next.cat || 'note' : null),
         isPortalStep: true,
@@ -202,6 +219,7 @@ export default function StudentPortal({
       setSelectedSubject(state.sub);
       setSelectedAuthor(state.author);
       setSelectedCampusView(state.campus);
+      setShowLeaderboard(state.leaderboard);
       setShowSubmitModal(state.share);
       if (state.shareTab) setShareTab(state.shareTab);
       resetFilters();
@@ -221,13 +239,21 @@ export default function StudentPortal({
       setSelectedSubject(route.sub);
       setSelectedAuthor(route.author);
       setSelectedCampusView(route.campus);
+      setShowLeaderboard(route.leaderboard);
       setShowSubmitModal(route.share);
       if (route.shareTab) setShareTab(route.shareTab);
       resetFilters();
     };
+    const onExternalNav = (e) => {
+      navigateTo(e.detail || {});
+    };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [resetFilters]);
+    window.addEventListener('tec-portal-nav', onExternalNav);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('tec-portal-nav', onExternalNav);
+    };
+  }, [resetFilters, navigateTo]);
 
   // Top Contributors aggregation (Personal keyed uniquely by Campus + Student ID, plus Campus)
   const contributors = useMemo(() => {
@@ -833,6 +859,138 @@ export default function StudentPortal({
     );
   }
 
+  // Dedicated Top Contributors Leaderboard view (?leaderboard=1)
+  if (showLeaderboard) {
+    return (
+      <section className="card">
+        <div className="breadcrumb-bar">
+          <div className="breadcrumb-trail">
+            <button
+              type="button"
+              className="breadcrumb-link"
+              onClick={() => navigateTo({})}
+            >
+              Home
+            </button>
+            <ChevronRight size={14} />
+            <span className="breadcrumb-current">Top Contributors</span>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              if (window.history.state?.isPortalStep) {
+                window.history.back();
+              } else {
+                navigateTo({});
+              }
+            }}
+          >
+            <ArrowLeft size={14} />
+            Back
+          </button>
+        </div>
+
+        <div className="shared-box-header" style={{ marginBottom: 14 }}>
+          <div>
+            <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Award size={20} color="#2563eb" />
+              Top Contributors
+            </h2>
+            <p className="card-subtitle">
+              Tap any person or campus to view all their uploaded resources.
+            </p>
+          </div>
+          <div className="source-tabs" style={{ marginBottom: 0 }}>
+            <button
+              type="button"
+              className={`source-tab ${leaderboardTab === 'personal' ? 'active' : ''}`}
+              onClick={() => setLeaderboardTab('personal')}
+            >
+              <User size={14} />
+              Personal
+            </button>
+            <button
+              type="button"
+              className={`source-tab ${leaderboardTab === 'campus' ? 'active' : ''}`}
+              onClick={() => setLeaderboardTab('campus')}
+            >
+              <Building2 size={14} />
+              Campus
+            </button>
+          </div>
+        </div>
+
+        {leaderboardTab === 'personal' ? (
+          contributors.length === 0 ? (
+            <div className="empty-state">
+              আপাতত কেউ কন্ট্রিবিউট করেনি। প্রথম কন্ট্রিবিউটর হতে{' '}
+              <strong>Share Your Resources</strong> থেকে নোট বা প্রশ্ন শেয়ার করুন!
+            </div>
+          ) : (
+            <div className="leaderboard-list">
+              {contributors.map((c, idx) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  className="leaderboard-item"
+                  onClick={() => navigateTo({ author: c.key })}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="rank-badge">#{idx + 1}</span>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
+                        {c.name}{' '}
+                        {c.studentId ? (
+                          <span style={{ fontWeight: 400, fontSize: '0.76rem', color: '#64748b' }}>
+                            ({c.campus} &bull; {c.studentId})
+                          </span>
+                        ) : null}
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                        {c.count} Uploads &bull; {c.stars} Stars
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight size={15} color="#64748b" />
+                </button>
+              ))}
+            </div>
+          )
+        ) : campusStats.length === 0 ? (
+          <div className="empty-state">
+            এখনো কোনো ক্যাম্পাস কন্ট্রিবিউট করেনি।
+          </div>
+        ) : (
+          <div className="leaderboard-list">
+            {campusStats.map((c, idx) => (
+              <button
+                key={c.name}
+                type="button"
+                className="leaderboard-item"
+                onClick={() => navigateTo({ campus: c.name })}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span className="rank-badge">#{idx + 1}</span>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
+                      {c.name} ({c.total})
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                      Notes: {c.notes} &bull; CT: {c.ct} &bull; Solves: {c.solves} &bull; Sugg: {c.suggestions}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={15} color="#64748b" />
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
     <div>
       {/* Hero + Direct Subject Search */}
@@ -844,38 +1002,22 @@ export default function StudentPortal({
               Notes, CT Questions, PYQ Solves, CT Solves, Slides &amp; Suggestions across 10 TEC Campuses.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {!selectedCategory && (contributors.length > 0 || campusStats.length > 0) && (
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => {
-                  document
-                    .getElementById('top-contributors-section')
-                    ?.scrollIntoView({ behavior: 'smooth' });
-                }}
-              >
-                <Award size={16} />
-                Top Contributors
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() =>
-                navigateTo({
-                  cat: selectedCategory,
-                  dept: selectedDept,
-                  lt: selectedLT,
-                  sub: selectedSubject,
-                  share: true,
-                })
-              }
-            >
-              <Plus size={16} />
-              Share Your Resources
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() =>
+              navigateTo({
+                cat: selectedCategory,
+                dept: selectedDept,
+                lt: selectedLT,
+                sub: selectedSubject,
+                share: true,
+              })
+            }
+          >
+            <Plus size={16} />
+            Share Your Resources
+          </button>
         </div>
 
         {submitSuccess && (
@@ -936,129 +1078,33 @@ export default function StudentPortal({
         )}
       </section>
 
-      {/* Step 1: Category Cards + Top Contributors */}
+      {/* Step 1: Category Cards */}
       {!selectedCategory && (
-        <>
-          <section className="category-grid">
-            {RESOURCE_CATEGORIES.map((cat) => {
-              const Icon = cat.icon;
-              const count = items.filter((i) => i.kind === cat.id).length;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className="category-card"
-                  onClick={() => {
-                    navigateTo({ cat: cat.id });
-                  }}
-                >
-                  <div className="category-icon">
-                    <Icon size={22} />
-                  </div>
-                  <div>
-                    <h3>{cat.label}</h3>
-                    <p>{cat.shortDesc}</p>
-                    <span className="category-count">{count} Available</span>
-                  </div>
-                </button>
-              );
-            })}
-          </section>
-
-          {(contributors.length > 0 || campusStats.length > 0) && (
-            <section id="top-contributors-section" className="leaderboard-card">
-              <div className="shared-box-header" style={{ marginBottom: 10 }}>
-                <h4>
-                  <Award size={17} color="#2563eb" />
-                  Top Contributors
-                </h4>
-                <div className="source-tabs" style={{ marginBottom: 0 }}>
-                  <button
-                    type="button"
-                    className={`source-tab ${leaderboardTab === 'personal' ? 'active' : ''}`}
-                    onClick={() => setLeaderboardTab('personal')}
-                  >
-                    <User size={14} />
-                    Personal
-                  </button>
-                  <button
-                    type="button"
-                    className={`source-tab ${leaderboardTab === 'campus' ? 'active' : ''}`}
-                    onClick={() => setLeaderboardTab('campus')}
-                  >
-                    <Building2 size={14} />
-                    Campus
-                  </button>
+        <section className="category-grid">
+          {RESOURCE_CATEGORIES.map((cat) => {
+            const Icon = cat.icon;
+            const count = items.filter((i) => i.kind === cat.id).length;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                className="category-card"
+                onClick={() => {
+                  navigateTo({ cat: cat.id });
+                }}
+              >
+                <div className="category-icon">
+                  <Icon size={22} />
                 </div>
-              </div>
-
-              {leaderboardTab === 'personal' ? (
-                contributors.length === 0 ? (
-                  <div style={{ fontSize: '0.84rem', color: '#64748b' }}>
-                    No personal contributors yet.
-                  </div>
-                ) : (
-                  <div className="leaderboard-list">
-                    {contributors.slice(0, 6).map((c, idx) => (
-                      <button
-                        key={c.key}
-                        type="button"
-                        className="leaderboard-item"
-                        onClick={() => navigateTo({ author: c.key })}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <span className="rank-badge">#{idx + 1}</span>
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
-                              {c.name}{' '}
-                              {c.studentId ? (
-                                <span style={{ fontWeight: 400, fontSize: '0.76rem', color: '#64748b' }}>
-                                  ({c.campus} &bull; {c.studentId})
-                                </span>
-                              ) : null}
-                            </div>
-                            <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
-                              {c.count} Uploads &bull; {c.stars} Stars
-                            </div>
-                          </div>
-                        </div>
-                        <ChevronRight size={15} color="#64748b" />
-                      </button>
-                    ))}
-                  </div>
-                )
-              ) : campusStats.length === 0 ? (
-                <div style={{ fontSize: '0.84rem', color: '#64748b' }}>
-                  No campus-specific uploads yet.
+                <div>
+                  <h3>{cat.label}</h3>
+                  <p>{cat.shortDesc}</p>
+                  <span className="category-count">{count} Available</span>
                 </div>
-              ) : (
-                <div className="leaderboard-list">
-                  {campusStats.map((c, idx) => (
-                    <button
-                      key={c.name}
-                      type="button"
-                      className="leaderboard-item"
-                      onClick={() => navigateTo({ campus: c.name })}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span className="rank-badge">#{idx + 1}</span>
-                        <div>
-                          <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
-                            {c.name} ({c.total})
-                          </div>
-                          <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
-                            Notes: {c.notes} &bull; CT: {c.ct} &bull; Solves: {c.solves} &bull; Sugg: {c.suggestions}
-                          </div>
-                        </div>
-                      </div>
-                      <ChevronRight size={15} color="#64748b" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-        </>
+              </button>
+            );
+          })}
+        </section>
       )}
 
       {/* Steps 2 to 5: Inside Selected Category */}
