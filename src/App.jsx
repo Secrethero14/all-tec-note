@@ -595,24 +595,31 @@ export default function App() {
     setAdminAuth(null);
   };
 
+  const goHomeTop = () => {
+    setDrawerOpen(false);
+    if (mode !== 'student') {
+      switchMode('student');
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('tec-portal-nav', { detail: {} }));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 40);
+    } else {
+      window.dispatchEvent(new CustomEvent('tec-portal-nav', { detail: {} }));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
       <header className="topbar">
-        <div className={`topbar-inner ${mode === 'student' ? 'topbar-student' : ''}`}>
+        <div className="topbar-inner topbar-student">
           <button
             type="button"
             className="brand"
-            onClick={() => {
-              setDrawerOpen(false);
-              if (mode === 'student') {
-                window.dispatchEvent(new CustomEvent('tec-portal-nav', { detail: {} }));
-              } else {
-                switchMode('student');
-              }
-            }}
+            onClick={goHomeTop}
           >
             <div className="brand-mark" aria-hidden="true">
               ATN
@@ -648,71 +655,42 @@ export default function App() {
                 <Menu size={18} />
               </button>
             ) : adminAuth || !isSupabaseConfigured ? (
-            <nav className="nav-tabs">
-              <button
-                type="button"
-                className={`nav-tab ${activeTab === 'upload' ? 'active' : ''}`}
-                onClick={() => switchAdminTab('upload')}
-              >
-                <Upload size={16} />
-                Upload
-              </button>
-              <button
-                type="button"
-                className={`nav-tab ${activeTab === 'browse' ? 'active' : ''}`}
-                onClick={() => switchAdminTab('browse')}
-              >
-                <FolderOpen size={16} />
-                Browse
-              </button>
-              <button
-                type="button"
-                className={`nav-tab ${activeTab === 'manage' ? 'active' : ''}`}
-                onClick={() => switchAdminTab('manage')}
-              >
-                <ShieldCheck size={16} />
-                Queue
-                {pendingCount > 0 && (
-                  <span className="badge-count">{pendingCount}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                className={`nav-tab ${activeTab === 'settings' ? 'active' : ''}`}
-                onClick={() => switchAdminTab('settings')}
-              >
-                <Settings size={16} />
-                Settings
-              </button>
-              <button
-                type="button"
-                className="nav-tab"
-                onClick={() => switchMode('student')}
-              >
-                <BookOpen size={16} />
-                Student View
-              </button>
-              {adminAuth && (
+              <>
                 <button
                   type="button"
-                  className="nav-tab"
-                  onClick={handleAdminLogout}
-                  title="Logout Admin"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => switchMode('student')}
+                  title="Student View"
+                  style={{ height: 32, padding: '0 10px' }}
                 >
-                  <LogOut size={16} />
+                  <BookOpen size={15} />
+                  <span className="hide-mobile">Student View</span>
                 </button>
-              )}
-            </nav>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => switchMode('student')}
-            >
-              <BookOpen size={15} />
-              Student View
-            </button>
-          )}
+                {adminAuth && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={handleAdminLogout}
+                    title="Logout Admin"
+                    aria-label="Logout Admin"
+                    style={{ width: 36, height: 32, padding: 0, justifyContent: 'center' }}
+                  >
+                    <LogOut size={16} />
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => switchMode('student')}
+                title="Student View"
+                style={{ height: 32, padding: '0 10px' }}
+              >
+                <BookOpen size={15} />
+                <span className="hide-mobile">Student View</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -763,6 +741,44 @@ export default function App() {
                 {adminError}
               </div>
             )}
+
+            <nav className="admin-nav-grid" aria-label="Admin navigation">
+              <button
+                type="button"
+                className={`source-tab ${activeTab === 'upload' ? 'active' : ''}`}
+                onClick={() => switchAdminTab('upload')}
+              >
+                <Upload size={15} />
+                <span>Upload</span>
+              </button>
+              <button
+                type="button"
+                className={`source-tab ${activeTab === 'browse' ? 'active' : ''}`}
+                onClick={() => switchAdminTab('browse')}
+              >
+                <FolderOpen size={15} />
+                <span>Browse</span>
+              </button>
+              <button
+                type="button"
+                className={`source-tab ${activeTab === 'manage' ? 'active' : ''}`}
+                onClick={() => switchAdminTab('manage')}
+              >
+                <ShieldCheck size={15} />
+                <span>Queue</span>
+                {pendingCount > 0 && (
+                  <span className="badge-count">{pendingCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                className={`source-tab ${activeTab === 'settings' ? 'active' : ''}`}
+                onClick={() => switchAdminTab('settings')}
+              >
+                <Settings size={15} />
+                <span>Settings</span>
+              </button>
+            </nav>
 
             <section className="stats-row">
               <div className="stat-card">
@@ -977,7 +993,14 @@ export default function App() {
 
           <div className="footer-bottom-center">
             <p className="footer-brand-line">
-              All TEC Note &mdash; Find notes &amp; resources of all Textile Engineering Colleges without any hassle.
+              <button
+                type="button"
+                className="footer-home-link"
+                onClick={goHomeTop}
+              >
+                All TEC Note
+              </button>{' '}
+              &mdash; Find notes &amp; resources of all Textile Engineering Colleges without any hassle.
             </p>
             <p className="footer-brand-line">Built with love &amp; precision</p>
             <p className="footer-brand-line">

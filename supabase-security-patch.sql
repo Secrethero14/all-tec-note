@@ -49,3 +49,19 @@ begin
   return coalesce(new_count, 1);
 end;
 $$;
+
+-- 4. Ensure API roles have explicit table & RPC permissions
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on
+  public.resources,
+  public.campus_sessions,
+  public.contributors,
+  public.site_stats,
+  public.admin_users
+to service_role;
+grant select, insert on public.resources to anon, authenticated;
+grant select on public.campus_sessions, public.site_stats to anon, authenticated;
+grant select, insert on public.contributors to anon, authenticated;
+grant execute on function public.increment_resource_view(text) to anon, authenticated, service_role;
+grant execute on function public.update_resource_star(text, integer) to anon, authenticated, service_role;
+grant execute on function public.increment_site_visitors() to anon, authenticated, service_role;

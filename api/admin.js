@@ -33,10 +33,19 @@ function getServiceClient() {
   const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '')
     .trim()
     .replace(/^['"]|['"]$/g, '');
-  if (!url || !serviceKey) return null;
-  return createClient(url, serviceKey, {
-    auth: { persistSession: false },
-  });
+  if (!url || !serviceKey) return { client: null, error: 'Missing VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on server' };
+  if (serviceKey.startsWith('sb_publishable_')) {
+    return {
+      client: null,
+      error: 'SUPABASE_SERVICE_ROLE_KEY is set to a Publishable key (sb_publishable_...). Please replace it in Vercel with your Supabase Secret key (sb_secret_...) or service_role key.',
+    };
+  }
+  return {
+    client: createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }),
+    error: null,
+  };
 }
 
 async function verifyAdmin(supabase, email, passcode) {
@@ -77,10 +86,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const supabase = getServiceClient();
+  const { client: supabase, error: clientError } = getServiceClient();
   if (!supabase) {
     return res.status(500).json({
-      error: 'Missing VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on server',
+      error: clientError || 'Missing VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on server',
     });
   }
 
@@ -112,7 +121,11 @@ export default async function handler(req, res) {
       ]);
 
       if (resourcesRes.error) {
-        return res.status(500).json({ error: resourcesRes.error.message });
+        const msg = resourcesRes.error.message || 'Failed to read resources';
+        const hint = /permission denied/i.test(msg)
+          ? ' — Run the GRANT SQL from supabase-security-patch.sql in Supabase SQL Editor and ensure SUPABASE_SERVICE_ROLE_KEY uses the Secret / service_role key.'
+          : '';
+        return res.status(500).json({ error: `${msg}${hint}` });
       }
 
       return res.status(200).json({

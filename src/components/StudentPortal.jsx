@@ -546,8 +546,14 @@ export default function StudentPortal({
             navigateTo({});
           }
         }}
-        onGoHome={() => navigateTo({})}
-        onGoShare={() => navigateTo({ share: true })}
+        onGoHome={() => {
+          navigateTo({});
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onGoShare={() => {
+          navigateTo({ share: true });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
     );
   }

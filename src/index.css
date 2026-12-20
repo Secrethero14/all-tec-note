@@ -453,14 +453,20 @@ textarea {
   font-weight: 600;
 }
 
-.upload-category-grid {
+.upload-category-grid,
+.admin-nav-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 16px;
 }
 
-.upload-category-grid .source-tab {
+.admin-nav-grid {
+  margin-bottom: 20px;
+}
+
+.upload-category-grid .source-tab,
+.admin-nav-grid .source-tab {
   width: 100%;
   justify-content: center;
   text-align: center;
@@ -1330,6 +1336,22 @@ textarea {
   line-height: 1.5;
 }
 
+.footer-home-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--primary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-home-link:hover {
+  opacity: 0.82;
+}
+
 .visitor-pill {
   display: inline-flex;
   align-items: center;
@@ -1590,6 +1612,10 @@ textarea {
     padding: 6px 10px;
     font-size: 0.8125rem;
     white-space: nowrap;
+  }
+
+  .hide-mobile {
+    display: none;
   }
 }
 
