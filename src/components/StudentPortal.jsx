@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ExternalLink,
+  Eye,
   Plus,
   Search,
   Star,
@@ -22,25 +23,27 @@ import { safeHref } from '../lib/supabase';
 import ResourceForm, { RESOURCE_CATEGORIES } from './ResourceForm';
 import UserManualPage from './UserManualPage';
 
-function TwoEyesIcon({ size = 17 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 14"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M1.5 7C2.8 4.2 5 2.8 6.8 2.8C8.6 2.8 10.6 4.2 11.4 7C10.6 9.8 8.6 11.2 6.8 11.2C5 11.2 2.8 9.8 1.5 7Z" />
-      <circle cx="6.6" cy="7" r="1.4" fill="currentColor" stroke="none" />
-      <path d="M12.6 7C13.4 4.2 15.4 2.8 17.2 2.8C19 2.8 21.2 4.2 22.5 7C21.2 9.8 19 11.2 17.2 11.2C15.4 11.2 13.4 9.8 12.6 7Z" />
-      <circle cx="17.4" cy="7" r="1.4" fill="currentColor" stroke="none" />
-    </svg>
-  );
+function formatLevelTermFull(lt) {
+  const m = String(lt || '').match(/^L(\d+)-T(\d+)$/i);
+  return m ? `Level ${m[1]} Term ${m[2]}` : lt || '';
+}
+
+function getAuthorCampus(item) {
+  if (item.authorCampus) return item.authorCampus;
+  const raw = String(item.uploader || '');
+  const m = raw.match(/\(([^•)]+)/);
+  if (m && m[1]) return m[1].trim();
+  return item.campus && item.campus !== 'All TEC' ? item.campus : '';
+}
+
+function getCardDisplayTitle(item) {
+  if (item.kind === 'ct' && item.subject === 'All Subjects') {
+    if (!item.campus || item.campus === 'All TEC') {
+      return 'All TEC CT Questions';
+    }
+    return `${item.campus} — All Subjects CT Questions`;
+  }
+  return item.title;
 }
 
 export function itemMatchesSlot(item, kind, dept, levelTerm, subject) {
@@ -745,7 +748,7 @@ export default function StudentPortal({
 
                   <div className="metric-group">
                     <span className="views-pill" title="Total opens">
-                      <TwoEyesIcon size={17} />
+                      <Eye size={15} />
                       {item.views || 0}
                     </span>
 
@@ -874,7 +877,7 @@ export default function StudentPortal({
 
                   <div className="metric-group">
                     <span className="views-pill" title="Total opens">
-                      <TwoEyesIcon size={17} />
+                      <Eye size={15} />
                       {item.views || 0}
                     </span>
 
@@ -1503,96 +1506,83 @@ export default function StudentPortal({
                   {subjectItems.map((item) => {
                     const isViewed = viewedIds.includes(item.id);
                     const isStarred = starredIds.includes(item.id);
-                    const titleText = item.title || '';
-                    const showCtMeta =
-                      (item.kind === 'ct' || item.kind === 'ct_solve') &&
-                      (item.ctNumber || item.session) &&
-                      !(
-                        item.ctNumber &&
-                        titleText.includes(item.ctNumber) &&
-                        (!item.session || titleText.includes(item.session))
-                      );
-                    const showSuggestionSession =
-                      (item.kind === 'suggestion' ||
-                        item.kind === 'suggestion_solve') &&
-                      item.session &&
-                      !titleText.includes(item.session);
+                    const cardTitle = getCardDisplayTitle(item);
+                    const ltFull = formatLevelTermFull(
+                      selectedLT || item.levelTerm
+                    );
+                    const authorName = getAuthorName(item);
+                    const authorCampus = getAuthorCampus(item);
+
+                    const forDetails = [
+                      ltFull ? `For ${ltFull}` : '',
+                      item.kind === 'ct' || item.kind === 'ct_solve'
+                        ? item.ctNumber
+                        : '',
+                      item.kind === 'note' ? item.noteScope : '',
+                      item.kind === 'pyq_solve' ? item.solveFormat : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+
+                    const sessionLine = item.session
+                      ? `${item.session} Session`
+                      : item.solvedUpTo
+                      ? `Up to ${item.solvedUpTo}`
+                      : item.campus && item.campus !== 'All TEC'
+                      ? `${item.campus} Campus`
+                      : '';
 
                     return (
                       <div key={item.id} className="resource-item">
                         <div className="resource-info">
                           <h4>
-                            <span>{item.title}</span>
+                            <span>{cardTitle}</span>
                             {isViewed && (
                               <span className="tag tag-green">✓ Viewed</span>
                             )}
                           </h4>
 
-                          {(showCtMeta ||
-                            showSuggestionSession ||
-                            (item.kind === 'note' && item.noteScope) ||
-                            (item.kind === 'pyq_solve' && item.solveFormat)) && (
-                            <div className="resource-tags-row">
-                              {showCtMeta && (
-                                <span className="tag">
-                                  {[item.ctNumber, item.session]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                                </span>
-                              )}
-                              {showSuggestionSession && (
-                                <span className="tag">
-                                  Session {item.session}
-                                </span>
-                              )}
-                              {item.kind === 'note' && item.noteScope && (
-                                <span className="tag">{item.noteScope}</span>
-                              )}
-                              {item.kind === 'pyq_solve' && item.solveFormat && (
-                                <span className="tag">
-                                  {item.solveFormat}
-                                  {item.solvedUpTo ? ` · ${item.solvedUpTo}` : ''}
-                                </span>
-                              )}
+                          {forDetails && (
+                            <div className="resource-meta-line">
+                              {forDetails}
                             </div>
                           )}
 
-                          <div className="resource-sub">
-                            {item.campus && (
-                              <>
-                                {campuses.some((c) => c.name === item.campus) ? (
-                                  <button
-                                    type="button"
-                                    className="author-link"
-                                    onClick={() =>
-                                      navigateTo({ campus: item.campus })
-                                    }
-                                  >
-                                    {item.campus}
-                                  </button>
-                                ) : (
-                                  <span>{item.campus}</span>
-                                )}
-                                {' • '}
-                              </>
-                            )}
-                            By{' '}
+                          {sessionLine && (
+                            <div className="resource-meta-line resource-meta-muted">
+                              {sessionLine}
+                            </div>
+                          )}
+
+                          <div className="resource-uploader-row">
+                            <span className="resource-uploader-label">
+                              Uploaded by
+                            </span>
                             <button
                               type="button"
-                              className="author-link"
+                              className="contributor-chip"
                               onClick={() =>
                                 navigateTo({ author: getContributorKey(item) })
                               }
+                              title={`View all uploads by ${authorName}`}
                             >
-                              {getAuthorName(item)}
-                            </button>{' '}
-                            &bull; {item.createdAt}
+                              <User size={13} />
+                              <span className="contributor-chip-name">
+                                {authorName}
+                              </span>
+                              {authorCampus && (
+                                <span className="contributor-chip-campus">
+                                  {authorCampus}
+                                </span>
+                              )}
+                              <ChevronRight size={13} />
+                            </button>
                           </div>
                         </div>
 
                         <div className="metric-group">
                           <span className="views-pill" title="Total opens">
-                            <TwoEyesIcon size={17} />
+                            <Eye size={15} />
                             {item.views || 0}
                           </span>
 

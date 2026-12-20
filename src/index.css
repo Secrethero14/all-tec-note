@@ -26,6 +26,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg: #111210;
   --surface: #1a1b18;
   --surface-muted: #242622;
@@ -683,28 +684,86 @@ textarea {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  padding: 16px;
+  padding: 16px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 14px 18px;
   flex-wrap: wrap;
 }
 
 .resource-info {
+  flex: 1 1 260px;
   min-width: 0;
   max-width: 100%;
 }
 
 .resource-info h4 {
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  line-height: 1.4;
+  line-height: 1.35;
+}
+
+.resource-meta-line {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.resource-meta-muted {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  margin-top: 2px;
+}
+
+.resource-uploader-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 10px;
+}
+
+.resource-uploader-label {
+  font-size: 0.78125rem;
+  color: var(--text-muted);
+}
+
+.contributor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 7px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.contributor-chip:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.contributor-chip-campus {
+  font-size: 0.71875rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 1px 6px;
+  border-radius: 4px;
 }
 
 .subject-results-head {
@@ -1656,6 +1715,22 @@ textarea {
 
   .hide-mobile {
     display: none;
+  }
+
+  .resource-item {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .metric-group {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .metric-group .btn-primary {
+    margin-left: auto;
   }
 }
 
