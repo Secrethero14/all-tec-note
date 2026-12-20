@@ -15,8 +15,10 @@ import {
   Lock,
   LogOut,
   Menu,
+  MessageCircle,
   Moon,
   Plus,
+  Send,
   Settings,
   ShieldCheck,
   Star,
@@ -585,8 +587,8 @@ export default function App() {
               TEC
             </div>
             <div className="brand-text">
-              <h1>TEC Notes</h1>
-              <p>{campuses.length} Colleges &middot; 4 Departments &middot; 80 Subjects</p>
+              <h1>All TEC Note</h1>
+              <p>Find whatever you need about textile academic</p>
             </div>
           </button>
 
@@ -875,12 +877,57 @@ export default function App() {
       </main>
 
       <footer className="app-footer">
-        <div className="footer-inner">
-          <span>TEC Notes &mdash; Academic Archive for {campuses.length} Textile Engineering Colleges</span>
-          <span className="visitor-pill" title="Unique daily visitors">
-            <Users size={14} />
-            Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
-          </span>
+        <div className="footer-container">
+          <div className="footer-top-grid">
+            <div className="footer-block">
+              <span className="footer-kicker">Join for latest update</span>
+              <div className="footer-btn-row">
+                <a
+                  href="https://t.me/+Rc5nAlGZ3505ZWI1"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline btn-sm footer-link-btn"
+                >
+                  <Send size={14} />
+                  Retakian Syndicate
+                </a>
+                <a
+                  href="https://t.me/+Rc5nAlGZ3505ZWI1"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline btn-sm footer-link-btn"
+                >
+                  <Send size={14} />
+                  Tecian
+                </a>
+              </div>
+            </div>
+
+            <div className="footer-block footer-block-right">
+              <span className="footer-kicker">
+                Have some suggestion or wanna say something about the website?
+              </span>
+              <div className="footer-btn-row">
+                <a
+                  href="https://www.facebook.com/share/1Cj5ErqvTC/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline btn-sm footer-link-btn"
+                >
+                  <MessageCircle size={14} />
+                  Contact Developer
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="footer-inner">
+            <span>All TEC Note &mdash; Textile Engineering Academic Archive</span>
+            <span className="visitor-pill" title="Unique daily visitors">
+              <Users size={14} />
+              Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
+            </span>
+          </div>
         </div>
       </footer>
 

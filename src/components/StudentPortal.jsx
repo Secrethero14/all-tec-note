@@ -1043,9 +1043,9 @@ export default function StudentPortal({
       <section className="hero-banner">
         <div className="hero-top">
           <div>
-            <h2>Textile Engineering Course Archive</h2>
+            <h2>All TEC — Textile Engineering College Notes</h2>
             <p>
-              Notes, CT papers, previous year solves, lecture slides, and exam suggestions across {campuses.length} campuses.
+              Notes, CT Questions, Previous Year Solves, Previous Year Questions, Lecture Slides &mdash; whatever you need, find across our website.
             </p>
           </div>
           <button
