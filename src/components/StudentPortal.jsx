@@ -20,6 +20,7 @@ import {
 } from '../data/curriculum';
 import { safeHref } from '../lib/supabase';
 import ResourceForm, { RESOURCE_CATEGORIES } from './ResourceForm';
+import UserManualPage from './UserManualPage';
 
 function TwoEyesIcon({ size = 17 }) {
   return (
@@ -99,11 +100,12 @@ function readPortalFromUrl() {
   const author = params.get('author') || null;
   const campus = params.get('campus') || null;
   const leaderboard = params.get('leaderboard') === '1';
+  const guide = params.get('guide') === '1';
   const share = params.get('share') === '1' || Boolean(params.get('link'));
   const shareTab = RESOURCE_CATEGORIES.some((c) => c.id === params.get('tab'))
     ? params.get('tab')
     : null;
-  return { cat, dept, lt, sub, author, campus, leaderboard, share, shareTab };
+  return { cat, dept, lt, sub, author, campus, leaderboard, guide, share, shareTab };
 }
 
 function buildPortalUrl({
@@ -114,6 +116,7 @@ function buildPortalUrl({
   author,
   campus,
   leaderboard,
+  guide,
   share,
   shareTab,
 }) {
@@ -124,6 +127,8 @@ function buildPortalUrl({
     params.set('campus', campus);
   } else if (leaderboard) {
     params.set('leaderboard', '1');
+  } else if (guide) {
+    params.set('guide', '1');
   } else if (share) {
     params.set('share', '1');
     if (shareTab) params.set('tab', shareTab);
@@ -176,6 +181,9 @@ export default function StudentPortal({
   const [showLeaderboard, setShowLeaderboard] = useState(
     initialSubmitLink ? false : initialRoute.leaderboard
   );
+  const [showGuide, setShowGuide] = useState(
+    initialSubmitLink ? false : initialRoute.guide
+  );
   const [leaderboardTab, setLeaderboardTab] = useState('personal');
 
   // Filters inside Subject view
@@ -211,6 +219,7 @@ export default function StudentPortal({
         author: next.author ?? null,
         campus: next.campus ?? null,
         leaderboard: Boolean(next.leaderboard),
+        guide: Boolean(next.guide),
         share: Boolean(next.share),
         shareTab: next.shareTab ?? (next.share ? next.cat || 'note' : null),
         isPortalStep: true,
@@ -223,6 +232,7 @@ export default function StudentPortal({
       setSelectedAuthor(state.author);
       setSelectedCampusView(state.campus);
       setShowLeaderboard(state.leaderboard);
+      setShowGuide(state.guide);
       setShowSubmitModal(state.share);
       if (state.shareTab) setShareTab(state.shareTab);
       resetFilters();
@@ -243,6 +253,7 @@ export default function StudentPortal({
       setSelectedAuthor(route.author);
       setSelectedCampusView(route.campus);
       setShowLeaderboard(route.leaderboard);
+      setShowGuide(route.guide);
       setShowSubmitModal(route.share);
       if (route.shareTab) setShareTab(route.shareTab);
       resetFilters();
@@ -523,6 +534,23 @@ export default function StudentPortal({
     window.history.replaceState(clean, '', buildPortalUrl(clean));
     setShowSubmitModal(false);
   };
+
+  // Dedicated Full-Page Bengali User Manual (?guide=1)
+  if (showGuide) {
+    return (
+      <UserManualPage
+        onBack={() => {
+          if (window.history.state?.isPortalStep) {
+            window.history.back();
+          } else {
+            navigateTo({});
+          }
+        }}
+        onGoHome={() => navigateTo({})}
+        onGoShare={() => navigateTo({ share: true })}
+      />
+    );
+  }
 
   // Dedicated full-page "Share Your Resources" view
   if (showSubmitModal) {

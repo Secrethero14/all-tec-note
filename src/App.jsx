@@ -10,6 +10,7 @@ import {
   FolderOpen,
   HelpCircle,
   Home,
+  Info,
   Layers,
   Lock,
   LogOut,
@@ -879,6 +880,15 @@ export default function App() {
             >
               <Plus size={17} />
               Share Resources
+            </button>
+
+            <button
+              type="button"
+              className="drawer-nav-btn"
+              onClick={() => navigateFromDrawer({ guide: true })}
+            >
+              <Info size={17} />
+              How to Use (ব্যবহারবিধি)
             </button>
           </aside>
         </div>
