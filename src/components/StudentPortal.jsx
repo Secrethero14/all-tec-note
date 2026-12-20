@@ -739,7 +739,7 @@ export default function StudentPortal({
                       ) : (
                         item.campus
                       )}{' '}
-                      &bull; By {item.uploader} &bull; {item.createdAt}
+                      &bull; By {getAuthorName(item)} &bull; {item.createdAt}
                     </div>
                   </div>
 
@@ -866,7 +866,7 @@ export default function StudentPortal({
                           navigateTo({ author: getContributorKey(item) })
                         }
                       >
-                        {item.uploader}
+                        {getAuthorName(item)}
                       </button>{' '}
                       &bull; {item.createdAt}
                     </div>
@@ -1373,45 +1373,21 @@ export default function StudentPortal({
             </div>
           )}
 
-          {/* Step 5: Subject Resource List + Category Switcher + Filters */}
+          {/* Step 5: Subject Resource List + Filters */}
           {selectedDept && selectedLT && selectedSubject && (
             <div>
-              <div
-                className="source-tabs"
-                style={{ marginBottom: 16, flexWrap: 'wrap' }}
-              >
-                {RESOURCE_CATEGORIES.map((cat) => {
-                  const Icon = cat.icon;
-                  const count = items.filter((i) =>
-                    itemMatchesSlot(
-                      i,
-                      cat.id,
-                      selectedDept,
-                      selectedLT,
-                      selectedSubject
-                    )
-                  ).length;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      className={`source-tab ${
-                        selectedCategory === cat.id ? 'active' : ''
-                      }`}
-                      onClick={() => {
-                        navigateTo({
-                          cat: cat.id,
-                          dept: selectedDept,
-                          lt: selectedLT,
-                          sub: selectedSubject,
-                        });
-                      }}
-                    >
-                      <Icon size={14} />
-                      {cat.label} ({count})
-                    </button>
-                  );
-                })}
+              <div className="subject-results-head">
+                <div>
+                  <h3>{formatSubjectLabel(selectedSubject)}</h3>
+                  <span className="subject-results-sub">
+                    {activeCategoryObj?.label} &middot; {activeDeptObj?.short}{' '}
+                    {selectedLT}
+                  </span>
+                </div>
+                <span className="subject-results-count">
+                  {subjectItems.length}{' '}
+                  {subjectItems.length === 1 ? 'file' : 'files'}
+                </span>
               </div>
 
               {/* Category-specific Filters */}
@@ -1527,73 +1503,80 @@ export default function StudentPortal({
                   {subjectItems.map((item) => {
                     const isViewed = viewedIds.includes(item.id);
                     const isStarred = starredIds.includes(item.id);
-                    const isSharedEverywhere = (item.targets?.length || 0) > 1;
+                    const titleText = item.title || '';
+                    const showCtMeta =
+                      (item.kind === 'ct' || item.kind === 'ct_solve') &&
+                      (item.ctNumber || item.session) &&
+                      !(
+                        item.ctNumber &&
+                        titleText.includes(item.ctNumber) &&
+                        (!item.session || titleText.includes(item.session))
+                      );
+                    const showSuggestionSession =
+                      (item.kind === 'suggestion' ||
+                        item.kind === 'suggestion_solve') &&
+                      item.session &&
+                      !titleText.includes(item.session);
 
                     return (
                       <div key={item.id} className="resource-item">
                         <div className="resource-info">
                           <h4>
-                            {item.title}
-                            <span className="tag">
-                              {item.sourceType === 'telegram'
-                                ? 'Telegram'
-                                : 'Google Drive'}
-                            </span>
-                            {item.subject === 'All Subjects' && (
-                              <span className="tag">
-                                All Subjects
-                              </span>
-                            )}
-                            {(item.kind === 'ct' || item.kind === 'ct_solve') && (
-                              <span className="tag tag-code">
-                                {item.ctNumber} &middot; {item.session}
-                              </span>
-                            )}
-                            {(item.kind === 'suggestion' ||
-                              item.kind === 'suggestion_solve') &&
-                              item.session && (
-                                <span className="tag tag-code">
-                                  Session {item.session}
-                                </span>
-                              )}
-                            {item.kind === 'note' && item.noteScope && (
-                              <span className="tag">{item.noteScope}</span>
-                            )}
-                            {item.kind === 'pyq_solve' && item.solveFormat && (
-                              <span className="tag">
-                                {item.solveFormat}
-                                {item.solvedUpTo ? ` · ${item.solvedUpTo}` : ''}
-                              </span>
-                            )}
-                            {isSharedEverywhere && (
-                              <span className="tag">
-                                Shared (
-                                {item.targets
-                                  .map((t) => `${t.dept} ${t.levelTerm}`)
-                                  .join(', ')}
-                                )
-                              </span>
-                            )}
+                            <span>{item.title}</span>
                             {isViewed && (
                               <span className="tag tag-green">✓ Viewed</span>
                             )}
                           </h4>
+
+                          {(showCtMeta ||
+                            showSuggestionSession ||
+                            (item.kind === 'note' && item.noteScope) ||
+                            (item.kind === 'pyq_solve' && item.solveFormat)) && (
+                            <div className="resource-tags-row">
+                              {showCtMeta && (
+                                <span className="tag">
+                                  {[item.ctNumber, item.session]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </span>
+                              )}
+                              {showSuggestionSession && (
+                                <span className="tag">
+                                  Session {item.session}
+                                </span>
+                              )}
+                              {item.kind === 'note' && item.noteScope && (
+                                <span className="tag">{item.noteScope}</span>
+                              )}
+                              {item.kind === 'pyq_solve' && item.solveFormat && (
+                                <span className="tag">
+                                  {item.solveFormat}
+                                  {item.solvedUpTo ? ` · ${item.solvedUpTo}` : ''}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
                           <div className="resource-sub">
-                            Campus:{' '}
-                            {campuses.some((c) => c.name === item.campus) ? (
-                              <button
-                                type="button"
-                                className="author-link"
-                                onClick={() =>
-                                  navigateTo({ campus: item.campus })
-                                }
-                              >
-                                {item.campus}
-                              </button>
-                            ) : (
-                              item.campus
-                            )}{' '}
-                            &bull; By{' '}
+                            {item.campus && (
+                              <>
+                                {campuses.some((c) => c.name === item.campus) ? (
+                                  <button
+                                    type="button"
+                                    className="author-link"
+                                    onClick={() =>
+                                      navigateTo({ campus: item.campus })
+                                    }
+                                  >
+                                    {item.campus}
+                                  </button>
+                                ) : (
+                                  <span>{item.campus}</span>
+                                )}
+                                {' • '}
+                              </>
+                            )}
+                            By{' '}
                             <button
                               type="button"
                               className="author-link"
@@ -1601,7 +1584,7 @@ export default function StudentPortal({
                                 navigateTo({ author: getContributorKey(item) })
                               }
                             >
-                              {item.uploader}
+                              {getAuthorName(item)}
                             </button>{' '}
                             &bull; {item.createdAt}
                           </div>
