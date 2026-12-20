@@ -1177,7 +1177,7 @@ textarea {
 
 .lt-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -1188,6 +1188,9 @@ textarea {
   padding: 16px;
   text-align: left;
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
 }
 
@@ -1198,17 +1201,27 @@ textarea {
 }
 
 .lt-card h4 {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .lt-card span {
+  display: block;
   font-size: 0.8125rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.lt-card .lt-items {
+  font-weight: 600;
+}
+
+.lt-card .lt-items.has-items {
+  color: var(--primary);
 }
 
 .author-link {
@@ -1731,6 +1744,10 @@ textarea {
 
   .metric-group .btn-primary {
     margin-left: auto;
+  }
+
+  .lt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

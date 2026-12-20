@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ChevronRight,
   ExternalLink,
-  Eye,
   Plus,
   Search,
   Star,
@@ -22,6 +21,27 @@ import {
 import { safeHref } from '../lib/supabase';
 import ResourceForm, { RESOURCE_CATEGORIES } from './ResourceForm';
 import UserManualPage from './UserManualPage';
+
+function TwoEyesIcon({ size = 20 }) {
+  return (
+    <svg
+      width={size}
+      height={Math.round(size * 0.6)}
+      viewBox="0 0 28 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <ellipse cx="7.5" cy="8" rx="4.2" ry="5.5" />
+      <circle cx="8.8" cy="8" r="1.7" fill="currentColor" stroke="none" />
+      <ellipse cx="20.5" cy="8" rx="4.2" ry="5.5" />
+      <circle cx="21.8" cy="8" r="1.7" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 
 function formatLevelTermFull(lt) {
   const m = String(lt || '').match(/^L(\d+)-T(\d+)$/i);
@@ -748,7 +768,7 @@ export default function StudentPortal({
 
                   <div className="metric-group">
                     <span className="views-pill" title="Total opens">
-                      <Eye size={15} />
+                      <TwoEyesIcon size={20} />
                       {item.views || 0}
                     </span>
 
@@ -877,7 +897,7 @@ export default function StudentPortal({
 
                   <div className="metric-group">
                     <span className="views-pill" title="Total opens">
-                      <Eye size={15} />
+                      <TwoEyesIcon size={20} />
                       {item.views || 0}
                     </span>
 
@@ -1318,8 +1338,9 @@ export default function StudentPortal({
                       }
                     >
                       <h4>{lt}</h4>
-                      <span>
-                        {subCount} Subjects &bull; {itemCount} Items
+                      <span className="lt-subjects">{subCount} Subjects</span>
+                      <span className={`lt-items ${itemCount > 0 ? 'has-items' : ''}`}>
+                        {itemCount} {itemCount === 1 ? 'Item' : 'Items'}
                       </span>
                     </button>
                   );
@@ -1513,16 +1534,15 @@ export default function StudentPortal({
                     const authorName = getAuthorName(item);
                     const authorCampus = getAuthorCampus(item);
 
-                    const forDetails = [
-                      ltFull ? `For ${ltFull}` : '',
+                    const forLine = ltFull ? `For ${ltFull}` : '';
+                    const detailLine =
                       item.kind === 'ct' || item.kind === 'ct_solve'
-                        ? item.ctNumber
-                        : '',
-                      item.kind === 'note' ? item.noteScope : '',
-                      item.kind === 'pyq_solve' ? item.solveFormat : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ');
+                        ? item.ctNumber || ''
+                        : item.kind === 'note'
+                        ? item.noteScope || ''
+                        : item.kind === 'pyq_solve'
+                        ? item.solveFormat || ''
+                        : '';
 
                     const sessionLine = item.session
                       ? `${item.session} Session`
@@ -1542,9 +1562,13 @@ export default function StudentPortal({
                             )}
                           </h4>
 
-                          {forDetails && (
-                            <div className="resource-meta-line">
-                              {forDetails}
+                          {forLine && (
+                            <div className="resource-meta-line">{forLine}</div>
+                          )}
+
+                          {detailLine && (
+                            <div className="resource-meta-line resource-meta-muted">
+                              {detailLine}
                             </div>
                           )}
 
@@ -1582,7 +1606,7 @@ export default function StudentPortal({
 
                         <div className="metric-group">
                           <span className="views-pill" title="Total opens">
-                            <Eye size={15} />
+                            <TwoEyesIcon size={20} />
                             {item.views || 0}
                           </span>
 
