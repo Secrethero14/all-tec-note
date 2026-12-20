@@ -619,7 +619,7 @@ export default function App() {
             </div>
             <div className="brand-text">
               <h1>All TEC Note</h1>
-              <p>Find whatever you need about textile academic</p>
+              <p>Find whatever you need for textile academics</p>
             </div>
           </button>
 
@@ -910,29 +910,31 @@ export default function App() {
       <footer className="app-footer">
         <div className="footer-container">
           <div className="footer-telegram-bar">
-            <a
-              href="https://t.me/+Rc5nAlGZ3505ZWI1"
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-outline btn-sm footer-tg-btn"
-            >
-              <TelegramBrandIcon size={15} />
-              Retakian Syndicate
-            </a>
-
             <span className="footer-kicker footer-tg-label">
-              Join Telegram for latest updates
+              Join Telegram for the latest updates
             </span>
 
-            <a
-              href="https://t.me/tecian"
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-outline btn-sm footer-tg-btn"
-            >
-              <TelegramBrandIcon size={15} />
-              Tecian
-            </a>
+            <div className="footer-tg-btn-row">
+              <a
+                href="https://t.me/+Rc5nAlGZ3505ZWI1"
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-outline btn-sm footer-tg-btn"
+              >
+                <TelegramBrandIcon size={15} />
+                Retakian Syndicate
+              </a>
+
+              <a
+                href="https://t.me/tecian"
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-outline btn-sm footer-tg-btn"
+              >
+                <TelegramBrandIcon size={15} />
+                Tecian
+              </a>
+            </div>
           </div>
 
           <div className="footer-credits-center">
@@ -959,7 +961,7 @@ export default function App() {
               </a>
             </p>
             <p className="footer-credit-line">
-              Have any suggestion or want to know something?
+              Have any suggestions or want to know something?
             </p>
             <a
               href="https://www.facebook.com/share/1Cj5ErqvTC/"
@@ -979,7 +981,7 @@ export default function App() {
             </p>
             <p className="footer-brand-line">Built with love &amp; precision</p>
             <p className="footer-brand-line">
-              Please upload whatever you have to build resources of this website.
+              Please upload whatever you have to build the resources of this website.
             </p>
             <button
               type="button"
@@ -1009,6 +1011,19 @@ export default function App() {
               <Users size={14} />
               Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
             </span>
+            <p className="footer-care-line">
+              Join{' '}
+              <a
+                href="https://t.me/careforcandidates"
+                target="_blank"
+                rel="noreferrer"
+                className="footer-care-link"
+              >
+                <TelegramBrandIcon size={13} />
+                Habib&apos;s Care
+              </a>{' '}
+              for Textile Engineering admission, career &amp; other info.
+            </p>
           </div>
         </div>
       </footer>

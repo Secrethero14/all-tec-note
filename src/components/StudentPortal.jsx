@@ -1045,7 +1045,7 @@ export default function StudentPortal({
           <div>
             <h2>All TEC — Textile Engineering College Notes</h2>
             <p>
-              Notes, CT Questions, Previous Year Solves, Previous Year Questions, Lecture Slides &mdash; whatever you need, find across our website.
+              Notes, CT Questions, Previous Year Questions &amp; Solves, Lecture Slides &mdash; find everything you need across our website.
             </p>
           </div>
           <button
