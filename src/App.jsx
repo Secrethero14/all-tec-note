@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -11,8 +11,11 @@ import {
   HelpCircle,
   Home,
   Layers,
+  Lock,
+  LogOut,
   Menu,
   Plus,
+  Settings,
   ShieldCheck,
   Star,
   Trash2,
@@ -28,6 +31,12 @@ import {
   formatSubjectLabel,
   getAllUniqueSubjects,
 } from './data/curriculum';
+import {
+  dbRowToItem,
+  isSupabaseConfigured,
+  itemToDbRow,
+  supabase,
+} from './lib/supabase';
 import ResourceForm, { RESOURCE_CATEGORIES } from './components/ResourceForm';
 import StudentPortal, { itemMatchesSlot } from './components/StudentPortal';
 
@@ -36,6 +45,7 @@ const VIEWED_KEY = 'tec_notes_hub_viewed_v1';
 const STARRED_KEY = 'tec_notes_hub_starred_v1';
 const VISITOR_KEY = 'tec_notes_hub_visitors_v1';
 const VISITOR_DATE_KEY = 'tec_notes_hub_visit_date_v1';
+const ADMIN_AUTH_KEY = 'tec_notes_admin_auth_v1';
 
 function TwoEyesIcon({ size = 16 }) {
   return (
@@ -58,123 +68,14 @@ function TwoEyesIcon({ size = 16 }) {
   );
 }
 
-const SEED_ITEMS = [
-  {
-    id: 'seed-1',
-    kind: 'note',
-    dept: 'YE',
-    levelTerm: 'L1-T1',
-    subject: 'Natural Textile Fibres',
-    title: 'NTF Full Handnote (Ch 1-5)',
-    noteScope: 'Full Subject Note',
-    sourceType: 'telegram',
-    link: 'https://t.me/alltecnote/3',
-    campus: 'PTEC',
-    uploader: 'Admin',
-    targets: [
-      { dept: 'YE', levelTerm: 'L1-T1' },
-      { dept: 'FE', levelTerm: 'L1-T1' },
-    ],
-    status: 'approved',
-    views: 128,
-    stars: 24,
-    createdAt: '2026-12-18',
-  },
-  {
-    id: 'seed-2',
-    kind: 'note',
-    dept: 'WPE',
-    levelTerm: 'L1-T2',
-    subject: 'Natural Textile Fibres',
-    title: 'NTF Combined Sheet (All 4 Depts)',
-    noteScope: 'Full Subject Note',
-    sourceType: 'drive',
-    link: 'https://drive.google.com/file/d/example-ntf-all/view',
-    campus: 'CTEC',
-    uploader: 'Admin',
-    targets: [
-      { dept: 'YE', levelTerm: 'L1-T1' },
-      { dept: 'FE', levelTerm: 'L1-T1' },
-      { dept: 'WPE', levelTerm: 'L1-T2' },
-      { dept: 'AE', levelTerm: 'L1-T2' },
-    ],
-    status: 'approved',
-    views: 86,
-    stars: 15,
-    createdAt: '2026-12-18',
-  },
-  {
-    id: 'seed-3',
-    kind: 'ct',
-    dept: 'YE',
-    levelTerm: 'L3-T1',
-    subject: 'Long Staple Spinning',
-    title: 'Long Staple Spinning • CT-1 (22-23)',
-    ctNumber: 'CT-1',
-    session: '22-23',
-    campus: 'PTEC',
-    sourceType: 'telegram',
-    link: 'https://t.me/alltecnote/3',
-    uploader: 'Admin',
-    targets: [{ dept: 'YE', levelTerm: 'L3-T1' }],
-    status: 'approved',
-    views: 64,
-    stars: 9,
-    createdAt: '2026-12-19',
-  },
-  {
-    id: 'seed-4',
-    kind: 'pyq_solve',
-    dept: 'YE',
-    levelTerm: 'L1-T1',
-    subject: 'Mathematics-I',
-    title: 'Math-1 Full PYQ Solve',
-    solveFormat: 'Year-wise Solve',
-    solvedUpTo: 'Up to 22-23 Session',
-    campus: 'PTEC',
-    sourceType: 'telegram',
-    link: 'https://t.me/alltecnote/3',
-    uploader: 'Admin',
-    targets: [
-      { dept: 'YE', levelTerm: 'L1-T1' },
-      { dept: 'FE', levelTerm: 'L1-T1' },
-      { dept: 'WPE', levelTerm: 'L1-T1' },
-      { dept: 'AE', levelTerm: 'L1-T1' },
-    ],
-    status: 'approved',
-    views: 52,
-    stars: 18,
-    createdAt: '2026-12-20',
-  },
-  {
-    id: 'seed-5',
-    kind: 'ct',
-    dept: 'AE',
-    levelTerm: 'L1-T2',
-    subject: 'Natural Textile Fibres',
-    title: 'Natural Textile Fibres • CT-1 (24-25)',
-    ctNumber: 'CT-1',
-    session: '24-25',
-    campus: 'STEC',
-    sourceType: 'telegram',
-    link: 'https://t.me/alltecnote/3',
-    uploader: 'Student',
-    targets: [{ dept: 'AE', levelTerm: 'L1-T2' }],
-    status: 'pending',
-    views: 0,
-    stars: 0,
-    createdAt: '2026-12-19',
-  },
-];
-
-function loadInitialItems() {
+function loadLocalItems() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {
-    // ignore storage errors
+    // ignore
   }
-  return SEED_ITEMS;
+  return [];
 }
 
 function loadViewedIds() {
@@ -182,7 +83,7 @@ function loadViewedIds() {
     const raw = localStorage.getItem(VIEWED_KEY);
     if (raw) return JSON.parse(raw);
   } catch {
-    // ignore storage errors
+    // ignore
   }
   return [];
 }
@@ -197,8 +98,27 @@ function loadStarredIds() {
   return [];
 }
 
+function loadAdminAuth() {
+  try {
+    const raw = sessionStorage.getItem(ADMIN_AUTH_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 function getCategoryLabel(kind) {
   return RESOURCE_CATEGORIES.find((c) => c.id === kind)?.label || kind;
+}
+
+function mapCampusRow(row) {
+  return {
+    id: row.campus_id,
+    name: row.campus_name,
+    sessions: Array.isArray(row.sessions) ? row.sessions : [],
+    isNew: Boolean(row.is_new),
+  };
 }
 
 export default function App() {
@@ -206,7 +126,7 @@ export default function App() {
   const startsInAdmin =
     window.location.pathname.startsWith('/admin') || urlParams.get('admin') === '1';
 
-  const initialAdminTab = ['upload', 'browse', 'manage'].includes(
+  const initialAdminTab = ['upload', 'browse', 'manage', 'settings'].includes(
     urlParams.get('atab')
   )
     ? urlParams.get('atab')
@@ -214,7 +134,15 @@ export default function App() {
 
   const [mode, setMode] = useState(startsInAdmin ? 'admin' : 'student');
   const [activeTab, setActiveTab] = useState(initialAdminTab);
-  const [items, setItems] = useState(loadInitialItems);
+
+  const [items, setItems] = useState(() =>
+    isSupabaseConfigured ? [] : loadLocalItems()
+  );
+  const [campuses, setCampuses] = useState(CAMPUSES);
+  const [remoteContributors, setRemoteContributors] = useState([]);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [loadingData, setLoadingData] = useState(isSupabaseConfigured);
+
   const [viewedIds, setViewedIds] = useState(loadViewedIds);
   const [starredIds, setStarredIds] = useState(loadStarredIds);
   const [adminSuccessMsg, setAdminSuccessMsg] = useState('');
@@ -222,27 +150,153 @@ export default function App() {
   const [displayVisitors, setDisplayVisitors] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Track unique daily visitor count (never increments on page refresh)
+  const [adminAuth, setAdminAuth] = useState(loadAdminAuth);
+  const [adminError, setAdminError] = useState('');
+
+  // Load initial public data from Supabase (or localStorage fallback)
   useEffect(() => {
-    let target = 1;
-    try {
-      const today = new Date().toISOString().slice(0, 10);
-      const prev = parseInt(localStorage.getItem(VISITOR_KEY) || '0', 10);
-      const lastDate = localStorage.getItem(VISITOR_DATE_KEY);
-      if (lastDate !== today) {
-        target = (Number.isFinite(prev) ? prev : 0) + 1;
-        localStorage.setItem(VISITOR_KEY, String(target));
-        localStorage.setItem(VISITOR_DATE_KEY, today);
-      } else {
-        target = Number.isFinite(prev) && prev > 0 ? prev : 1;
+    if (!isSupabaseConfigured || !supabase) {
+      let target = 1;
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const prev = parseInt(localStorage.getItem(VISITOR_KEY) || '0', 10);
+        const lastDate = localStorage.getItem(VISITOR_DATE_KEY);
+        if (lastDate !== today) {
+          target = (Number.isFinite(prev) ? prev : 0) + 1;
+          localStorage.setItem(VISITOR_KEY, String(target));
+          localStorage.setItem(VISITOR_DATE_KEY, today);
+        } else {
+          target = Number.isFinite(prev) && prev > 0 ? prev : 1;
+        }
+      } catch {
+        target = 1;
       }
-    } catch {
-      target = 1;
+      setVisitorCount(target);
+      return;
     }
-    setVisitorCount(target);
+
+    let cancelled = false;
+    async function loadPublic() {
+      setLoadingData(true);
+      try {
+        const [resResult, campResult, contribResult] = await Promise.all([
+          supabase
+            .from('resources')
+            .select('*')
+            .eq('status', 'approved')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('campus_sessions')
+            .select('*')
+            .order('sort_order', { ascending: true }),
+          supabase.from('contributors').select('*'),
+        ]);
+
+        if (!cancelled) {
+          if (resResult.data) {
+            setItems(resResult.data.map(dbRowToItem));
+          }
+          if (campResult.data && campResult.data.length > 0) {
+            setCampuses(campResult.data.map(mapCampusRow));
+          }
+          if (contribResult.data) {
+            setRemoteContributors(
+              contribResult.data.map((c) => ({
+                campus: c.campus,
+                studentId: c.student_id,
+                name: c.name,
+                session: c.session || '',
+                levelTerm: c.level_term || '',
+              }))
+            );
+          }
+        }
+
+        // Visitor count: increment once per unique daily visit
+        const today = new Date().toISOString().slice(0, 10);
+        const lastDate = localStorage.getItem(VISITOR_DATE_KEY);
+        if (lastDate !== today) {
+          const { data: vCount } = await supabase.rpc('increment_site_visitors');
+          localStorage.setItem(VISITOR_DATE_KEY, today);
+          if (!cancelled && typeof vCount === 'number') {
+            setVisitorCount(vCount);
+          }
+        } else {
+          const { data: stat } = await supabase
+            .from('site_stats')
+            .select('visitors')
+            .eq('id', 'global')
+            .maybeSingle();
+          if (!cancelled && stat?.visitors != null) {
+            setVisitorCount(Number(stat.visitors));
+          }
+        }
+      } catch (err) {
+        console.error('Supabase load error:', err);
+      } finally {
+        if (!cancelled) setLoadingData(false);
+      }
+    }
+
+    loadPublic();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Subtle smooth count-up animation
+  // Admin API helper
+  const callAdminApi = useCallback(
+    async (action, payload = {}, overrideAuth = null) => {
+      const creds = overrideAuth || adminAuth;
+      const res = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          email: creds?.email,
+          passcode: creds?.passcode,
+          payload,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Admin request failed');
+      }
+      return data;
+    },
+    [adminAuth]
+  );
+
+  // Load full admin list (including pending items & admin users) when logged in
+  const refreshAdminData = useCallback(
+    async (creds = null) => {
+      if (!isSupabaseConfigured) return;
+      try {
+        const data = await callAdminApi('list', {}, creds);
+        if (data.resources) {
+          setItems(data.resources.map(dbRowToItem));
+        }
+        if (data.campuses && data.campuses.length > 0) {
+          setCampuses(data.campuses.map(mapCampusRow));
+        }
+        if (data.admins) {
+          setAdminUsers(data.admins);
+        }
+        setAdminError('');
+      } catch (err) {
+        setAdminError(err.message);
+      }
+    },
+    [callAdminApi]
+  );
+
+  useEffect(() => {
+    if (mode === 'admin' && adminAuth && isSupabaseConfigured) {
+      refreshAdminData(adminAuth);
+    }
+  }, [mode, adminAuth, refreshAdminData]);
+
+  // Subtle smooth count-up animation for Total Visitors
   useEffect(() => {
     if (visitorCount <= 0) return;
     let frame = 0;
@@ -253,15 +307,42 @@ export default function App() {
         setDisplayVisitors(visitorCount);
         clearInterval(timer);
       } else {
-        setDisplayVisitors(Math.max(1, Math.round((visitorCount * frame) / steps)));
+        setDisplayVisitors(
+          Math.max(1, Math.round((visitorCount * frame) / steps))
+        );
       }
     }, 25);
     return () => clearInterval(timer);
   }, [visitorCount]);
 
   useEffect(() => {
+    if (!isSupabaseConfigured) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch {
+        // ignore
+      }
+    }
+  }, [items]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEWED_KEY, JSON.stringify(viewedIds));
+    } catch {
+      // ignore
+    }
+  }, [viewedIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STARRED_KEY, JSON.stringify(starredIds));
+    } catch {
+      // ignore
+    }
+  }, [starredIds]);
+
+  useEffect(() => {
     const onPopState = (e) => {
-      // If drawer was open, mobile Back closes the drawer first
       if (drawerOpen && !e.state?.drawerOpen) {
         setDrawerOpen(false);
         return;
@@ -271,7 +352,7 @@ export default function App() {
         window.location.pathname.startsWith('/admin') || p.get('admin') === '1';
       setMode(isAdm ? 'admin' : 'student');
       const tab = p.get('atab');
-      if (['upload', 'browse', 'manage'].includes(tab)) {
+      if (['upload', 'browse', 'manage', 'settings'].includes(tab)) {
         setActiveTab(tab);
       }
     };
@@ -298,7 +379,6 @@ export default function App() {
 
   const navigateFromDrawer = (detail) => {
     setDrawerOpen(false);
-    // Replace the drawer history state so Back from destination doesn't reopen drawer
     if (window.history.state?.drawerOpen) {
       window.history.replaceState({}, '', window.location.href);
     }
@@ -310,7 +390,7 @@ export default function App() {
       window.history.pushState({ admin: true }, '', `?admin=1&atab=${activeTab}`);
       setMode('admin');
     } else {
-      window.history.pushState({}, '', window.location.pathname);
+      window.history.pushState({}, '', '/');
       setMode('student');
     }
   };
@@ -320,52 +400,101 @@ export default function App() {
     window.history.replaceState({ admin: true }, '', `?admin=1&atab=${tab}`);
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // ignore
-    }
-  }, [items]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(VIEWED_KEY, JSON.stringify(viewedIds));
-    } catch {
-      // ignore
-    }
-  }, [viewedIds]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STARRED_KEY, JSON.stringify(starredIds));
-    } catch {
-      // ignore
-    }
-  }, [starredIds]);
-
   const totalUniqueSubjects = useMemo(() => getAllUniqueSubjects().length, []);
   const pendingCount = useMemo(
     () => items.filter((item) => item.status === 'pending').length,
     [items]
   );
 
-  const handleAddItem = (newItem) => {
-    setItems((prev) => [newItem, ...prev]);
+  // Student submission (goes to pending queue)
+  const handleStudentSubmit = async (newItem) => {
+    if (!isSupabaseConfigured || !supabase) {
+      setItems((prev) => [newItem, ...prev]);
+      return { ok: true };
+    }
+
+    const row = itemToDbRow({ ...newItem, status: 'pending' });
+    const { error } = await supabase.from('resources').insert(row);
+    if (error) {
+      if (error.code === '23505') {
+        return {
+          error:
+            'এই লিংকটি ইতিমধ্যেই ওয়েবসাইটে সাবমিট করা আছে! একই ফাইল দুইবার আপলোড করার প্রয়োজন নেই।',
+        };
+      }
+      return { error: error.message };
+    }
+
+    // Save/update contributor profile for cross-device Campus + Student ID auto-fill
+    if (newItem.authorCampus && newItem.studentId && newItem.authorName) {
+      await supabase.from('contributors').upsert(
+        {
+          campus: newItem.authorCampus,
+          student_id: newItem.studentId,
+          name: newItem.authorName,
+          session: newItem.authorSession || null,
+          level_term: newItem.authorLT || null,
+        },
+        { onConflict: 'campus,student_id' }
+      );
+    }
+
+    return { ok: true };
   };
 
-  const handleUpdateStatus = (id, status, updatedTitle) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, status, title: updatedTitle ?? item.title }
-          : item
-      )
-    );
+  // Admin direct publish
+  const handleAdminCreate = async (newItem) => {
+    if (!isSupabaseConfigured) {
+      setItems((prev) => [newItem, ...prev]);
+      return { ok: true };
+    }
+    try {
+      const data = await callAdminApi('create', itemToDbRow(newItem));
+      if (data.item) {
+        setItems((prev) => [dbRowToItem(data.item), ...prev]);
+      }
+      return { ok: true };
+    } catch (err) {
+      if (err.message.includes('duplicate')) {
+        return { error: 'এই লিংকটি ইতিমধ্যেই ডাটাবেসে রয়েছে!' };
+      }
+      return { error: err.message };
+    }
   };
 
-  const handleDelete = (id) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+  const handleUpdateStatus = async (id, status, updatedTitle) => {
+    if (!isSupabaseConfigured) {
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, status, title: updatedTitle ?? item.title }
+            : item
+        )
+      );
+      return;
+    }
+    try {
+      const data = await callAdminApi('approve', { id, title: updatedTitle });
+      if (data.item) {
+        const mapped = dbRowToItem(data.item);
+        setItems((prev) => prev.map((i) => (i.id === id ? mapped : i)));
+      }
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!isSupabaseConfigured) {
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      return;
+    }
+    try {
+      await callAdminApi('delete', { id });
+      setItems((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      alert(err.message);
+    }
   };
 
   const handleMarkViewed = (id) => {
@@ -375,23 +504,34 @@ export default function App() {
         item.id === id ? { ...item, views: (item.views || 0) + 1 } : item
       )
     );
+    if (isSupabaseConfigured && supabase) {
+      supabase.rpc('increment_resource_view', { row_id: id }).then(() => {});
+    }
   };
 
   const handleToggleStar = (id) => {
     const alreadyStarred = starredIds.includes(id);
+    const delta = alreadyStarred ? -1 : 1;
     setStarredIds((prev) =>
       alreadyStarred ? prev.filter((x) => x !== id) : [...prev, id]
     );
     setItems((prev) =>
       prev.map((item) =>
         item.id === id
-          ? {
-              ...item,
-              stars: Math.max(0, (item.stars || 0) + (alreadyStarred ? -1 : 1)),
-            }
+          ? { ...item, stars: Math.max(0, (item.stars || 0) + delta) }
           : item
       )
     );
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .rpc('update_resource_star', { row_id: id, delta })
+        .then(() => {});
+    }
+  };
+
+  const handleAdminLogout = () => {
+    sessionStorage.removeItem(ADMIN_AUTH_KEY);
+    setAdminAuth(null);
   };
 
   return (
@@ -404,7 +544,7 @@ export default function App() {
             </div>
             <div>
               <h1>TEC Notes &amp; CT Hub</h1>
-              <p>10 Campuses &bull; 4 Departments &bull; 80 Theory Subjects</p>
+              <p>{campuses.length} Campuses &bull; 4 Departments &bull; 80 Theory Subjects</p>
             </div>
           </div>
 
@@ -418,7 +558,7 @@ export default function App() {
             >
               <Menu size={19} />
             </button>
-          ) : (
+          ) : adminAuth || !isSupabaseConfigured ? (
             <nav className="nav-tabs">
               <button
                 type="button"
@@ -426,7 +566,7 @@ export default function App() {
                 onClick={() => switchAdminTab('upload')}
               >
                 <Upload size={16} />
-                Upload Resource
+                Upload
               </button>
               <button
                 type="button"
@@ -434,7 +574,7 @@ export default function App() {
                 onClick={() => switchAdminTab('browse')}
               >
                 <FolderOpen size={16} />
-                Browse All
+                Browse
               </button>
               <button
                 type="button"
@@ -442,10 +582,18 @@ export default function App() {
                 onClick={() => switchAdminTab('manage')}
               >
                 <ShieldCheck size={16} />
-                Manage Queue
+                Queue
                 {pendingCount > 0 && (
                   <span className="badge-count">{pendingCount}</span>
                 )}
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'settings' ? 'active' : ''}`}
+                onClick={() => switchAdminTab('settings')}
+              >
+                <Settings size={16} />
+                Settings
               </button>
               <button
                 type="button"
@@ -455,35 +603,77 @@ export default function App() {
                 <BookOpen size={16} />
                 Student View
               </button>
+              {adminAuth && (
+                <button
+                  type="button"
+                  className="nav-tab"
+                  onClick={handleAdminLogout}
+                  title="Logout Admin"
+                >
+                  <LogOut size={16} />
+                </button>
+              )}
             </nav>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => switchMode('student')}
+            >
+              <BookOpen size={15} />
+              Student View
+            </button>
           )}
         </div>
       </header>
 
       <main className="main-container">
         {mode === 'student' ? (
-          <StudentPortal
-            items={items.filter((i) => i.status === 'approved')}
-            existingLinks={items.map((i) => i.link)}
-            viewedIds={viewedIds}
-            starredIds={starredIds}
-            onMarkViewed={handleMarkViewed}
-            onToggleStar={handleToggleStar}
-            onSubmitPending={handleAddItem}
-            initialSubmitLink={urlParams.get('link') || ''}
-            initialSubmitDept={
-              DEPARTMENTS.some((d) => d.id === urlParams.get('dept'))
-                ? urlParams.get('dept')
-                : undefined
-            }
-            initialSubmitLT={
-              LEVEL_TERMS.includes(urlParams.get('lt'))
-                ? urlParams.get('lt')
-                : undefined
-            }
+          loadingData && items.length === 0 ? (
+            <div className="card" style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
+              Loading resources...
+            </div>
+          ) : (
+            <StudentPortal
+              items={items.filter((i) => i.status === 'approved')}
+              campuses={campuses}
+              remoteContributors={remoteContributors}
+              existingLinks={items.map((i) => i.link)}
+              viewedIds={viewedIds}
+              starredIds={starredIds}
+              onMarkViewed={handleMarkViewed}
+              onToggleStar={handleToggleStar}
+              onSubmitPending={handleStudentSubmit}
+              initialSubmitLink={urlParams.get('link') || ''}
+              initialSubmitDept={
+                DEPARTMENTS.some((d) => d.id === urlParams.get('dept'))
+                  ? urlParams.get('dept')
+                  : undefined
+              }
+              initialSubmitLT={
+                LEVEL_TERMS.includes(urlParams.get('lt'))
+                  ? urlParams.get('lt')
+                  : undefined
+              }
+            />
+          )
+        ) : !adminAuth && isSupabaseConfigured ? (
+          <AdminLoginGate
+            onVerify={async (email, passcode) => {
+              const creds = { email, passcode };
+              await callAdminApi('login', {}, creds);
+              sessionStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify(creds));
+              setAdminAuth(creds);
+            }}
           />
         ) : (
           <>
+            {adminError && (
+              <div className="alert-danger" style={{ marginBottom: 16 }}>
+                {adminError}
+              </div>
+            )}
+
             <section className="stats-row">
               <div className="stat-card">
                 <div className="stat-icon">
@@ -499,7 +689,7 @@ export default function App() {
                   <Building2 size={20} />
                 </div>
                 <div>
-                  <div className="stat-value">{CAMPUSES.length}</div>
+                  <div className="stat-value">{campuses.length}</div>
                   <div className="stat-label">TEC Campuses</div>
                 </div>
               </div>
@@ -545,6 +735,7 @@ export default function App() {
 
                 <ResourceForm
                   isAdmin={true}
+                  campuses={campuses}
                   defaultDept={
                     urlParams.get('link') &&
                     DEPARTMENTS.some((d) => d.id === urlParams.get('dept'))
@@ -559,12 +750,14 @@ export default function App() {
                   }
                   defaultLink={urlParams.get('link') || ''}
                   existingLinks={items.map((i) => i.link)}
-                  onSubmitItem={(item) => {
-                    handleAddItem(item);
+                  onSubmitItem={async (item) => {
+                    const res = await handleAdminCreate(item);
+                    if (res && res.error) return res;
                     setAdminSuccessMsg(
                       `Published "${item.title}" (${getCategoryLabel(item.kind)}) to the live hub!`
                     );
                     setTimeout(() => setAdminSuccessMsg(''), 5000);
+                    return { ok: true };
                   }}
                 />
               </div>
@@ -573,6 +766,7 @@ export default function App() {
             {activeTab === 'browse' && (
               <StudentExplorer
                 items={items.filter((i) => i.status === 'approved')}
+                campuses={campuses}
                 viewedIds={viewedIds}
                 starredIds={starredIds}
                 onMarkViewed={handleMarkViewed}
@@ -587,13 +781,45 @@ export default function App() {
                 onDelete={handleDelete}
               />
             )}
+
+            {activeTab === 'settings' && (
+              <AdminSettingsPanel
+                campuses={campuses}
+                adminUsers={adminUsers}
+                onAddSession={async (sessionName, campusIds) => {
+                  if (!isSupabaseConfigured) return;
+                  const data = await callAdminApi('add_session', {
+                    sessionName,
+                    campusIds,
+                  });
+                  if (data.campuses) setCampuses(data.campuses.map(mapCampusRow));
+                }}
+                onAddAdmin={async (email) => {
+                  if (!isSupabaseConfigured) return;
+                  const data = await callAdminApi('add_admin', { email });
+                  if (data.admin) {
+                    setAdminUsers((prev) => [
+                      data.admin,
+                      ...prev.filter((a) => a.email !== data.admin.email),
+                    ]);
+                  }
+                }}
+                onRemoveAdmin={async (email) => {
+                  if (!isSupabaseConfigured) return;
+                  await callAdminApi('remove_admin', { email });
+                  setAdminUsers((prev) =>
+                    prev.filter((a) => a.email !== email)
+                  );
+                }}
+              />
+            )}
           </>
         )}
       </main>
 
       <footer className="app-footer">
         <div className="footer-inner">
-          <span>TEC Notes &amp; CT Hub &bull; Built for all 10 TEC Campuses</span>
+          <span>TEC Notes &amp; CT Hub &bull; Built for all {campuses.length} TEC Campuses</span>
           <span className="visitor-pill" title="Unique daily visitors">
             <span className="visitor-dot" />
             <Users size={14} />
@@ -650,7 +876,275 @@ export default function App() {
   );
 }
 
-function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleStar }) {
+function AdminLoginGate({ onVerify }) {
+  const [email, setEmail] = useState('');
+  const [passcode, setPasscode] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await onVerify(email.trim(), passcode);
+    } catch (err) {
+      setError(err.message || 'Verification failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="card" style={{ maxWidth: 440, margin: '32px auto' }}>
+      <div className="card-header">
+        <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Lock size={19} color="#2563eb" />
+          Admin Verification
+        </h2>
+        <p className="card-subtitle">
+          Enter your authorized Admin Gmail and Passcode to continue.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <div className="form-group" style={{ marginBottom: 14 }}>
+          <label>Admin Gmail</label>
+          <input
+            type="email"
+            required
+            className="form-control"
+            placeholder="yourmail@gmail.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+
+        <div className="form-group" style={{ marginBottom: 16 }}>
+          <label>Passcode</label>
+          <input
+            type="password"
+            required
+            className="form-control"
+            placeholder="Enter admin passcode"
+            value={passcode}
+            onChange={(e) => setPasscode(e.target.value)}
+          />
+        </div>
+
+        {error && (
+          <div className="alert-danger" style={{ marginTop: 0, marginBottom: 14 }}>
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="btn btn-primary"
+          style={{ width: '100%' }}
+        >
+          {loading ? 'Verifying...' : 'Unlock Admin Panel'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function AdminSettingsPanel({
+  campuses,
+  adminUsers,
+  onAddSession,
+  onAddAdmin,
+  onRemoveAdmin,
+}) {
+  const [newSession, setNewSession] = useState('');
+  const [selectedCampusIds, setSelectedCampusIds] = useState(() =>
+    campuses.map((c) => c.id)
+  );
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const handleSessionSubmit = async (e) => {
+    e.preventDefault();
+    setMsg('');
+    setErr('');
+    if (!newSession.trim()) return;
+    try {
+      await onAddSession(newSession.trim(), selectedCampusIds);
+      setMsg(`Added session "${newSession.trim()}" successfully!`);
+      setNewSession('');
+    } catch (error) {
+      setErr(error.message);
+    }
+  };
+
+  const handleAddAdminSubmit = async (e) => {
+    e.preventDefault();
+    setMsg('');
+    setErr('');
+    if (!newAdminEmail.trim()) return;
+    try {
+      await onAddAdmin(newAdminEmail.trim());
+      setMsg(`Authorized "${newAdminEmail.trim()}" as Admin!`);
+      setNewAdminEmail('');
+    } catch (error) {
+      setErr(error.message);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {msg && (
+        <div className="alert-success" style={{ marginBottom: 0 }}>
+          <CheckCircle2 size={18} />
+          <span>{msg}</span>
+        </div>
+      )}
+      {err && (
+        <div className="alert-danger" style={{ marginTop: 0 }}>
+          {err}
+        </div>
+      )}
+
+      {/* Dynamic Sessions */}
+      <div className="card">
+        <div className="card-header">
+          <h2 className="card-title">Manage Sessions (No Code Needed)</h2>
+          <p className="card-subtitle">
+            When a new batch arrives (e.g. 26-27), add it here and select which campuses get it.
+          </p>
+        </div>
+
+        <form onSubmit={handleSessionSubmit}>
+          <div className="form-group" style={{ marginBottom: 14 }}>
+            <label>New Session Name</label>
+            <input
+              type="text"
+              required
+              className="form-control"
+              placeholder="e.g. 26-27"
+              value={newSession}
+              onChange={(e) => setNewSession(e.target.value)}
+            />
+          </div>
+
+          <div className="shared-box" style={{ marginBottom: 14 }}>
+            <div className="shared-box-header">
+              <h4>Apply to Campuses:</h4>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() =>
+                  setSelectedCampusIds(
+                    selectedCampusIds.length === campuses.length
+                      ? []
+                      : campuses.map((c) => c.id)
+                  )
+                }
+              >
+                {selectedCampusIds.length === campuses.length
+                  ? 'Unselect All'
+                  : 'Select All'}
+              </button>
+            </div>
+            <div className="checkbox-list">
+              {campuses.map((c) => {
+                const checked = selectedCampusIds.includes(c.id);
+                return (
+                  <label key={c.id} className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setSelectedCampusIds((prev) =>
+                          prev.includes(c.id)
+                            ? prev.filter((id) => id !== c.id)
+                            : [...prev, c.id]
+                        )
+                      }
+                    />
+                    <span>
+                      {c.name} (Current: {c.sessions.join(', ')})
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <button type="submit" className="btn btn-primary">
+            <Plus size={16} />
+            Add Session
+          </button>
+        </form>
+      </div>
+
+      {/* Authorized Admin Emails */}
+      <div className="card">
+        <div className="card-header">
+          <h2 className="card-title">Authorized Admin Gmails</h2>
+          <p className="card-subtitle">
+            People listed here (plus ADMIN_EMAILS in Vercel) can access this Admin Panel using the passcode.
+          </p>
+        </div>
+
+        <form onSubmit={handleAddAdminSubmit} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+          <input
+            type="email"
+            required
+            className="form-control"
+            style={{ flex: 1, minWidth: 220 }}
+            placeholder="moderator@gmail.com"
+            value={newAdminEmail}
+            onChange={(e) => setNewAdminEmail(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary">
+            <Plus size={16} />
+            Add Admin Gmail
+          </button>
+        </form>
+
+        {adminUsers.length === 0 ? (
+          <div className="empty-state">
+            No extra admin Gmails added here yet (Vercel ADMIN_EMAILS are active).
+          </div>
+        ) : (
+          <div className="resource-list">
+            {adminUsers.map((adm) => (
+              <div key={adm.email} className="resource-item">
+                <div className="resource-info">
+                  <h4>{adm.email}</h4>
+                  <div className="resource-sub">
+                    Added by {adm.added_by || 'Admin'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => onRemoveAdmin(adm.email)}
+                >
+                  <Trash2 size={14} />
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StudentExplorer({
+  items,
+  campuses,
+  viewedIds,
+  starredIds,
+  onMarkViewed,
+  onToggleStar,
+}) {
   const [dept, setDept] = useState('YE');
   const [levelTerm, setLevelTerm] = useState('L1-T1');
   const subjects = useMemo(() => CURRICULUM[dept]?.[levelTerm] || [], [dept, levelTerm]);
@@ -666,6 +1160,14 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
   const [campusFilter, setCampusFilter] = useState('ALL');
   const [sessionFilter, setSessionFilter] = useState('ALL');
   const [ctFilter, setCtFilter] = useState('ALL');
+
+  const allKnownSessions = useMemo(() => {
+    const set = new Set();
+    for (const c of campuses) {
+      for (const s of c.sessions || []) set.add(s);
+    }
+    return Array.from(set);
+  }, [campuses]);
 
   const subjectItems = useMemo(() => {
     const filtered = items.filter((item) => {
@@ -809,7 +1311,7 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
             >
               <option value="ALL">All Campuses</option>
               <option value="All TEC">All TEC (Combined)</option>
-              {CAMPUSES.map((c) => (
+              {campuses.map((c) => (
                 <option key={c.id} value={c.name}>
                   {c.name}
                 </option>
@@ -824,7 +1326,7 @@ function StudentExplorer({ items, viewedIds, starredIds, onMarkViewed, onToggleS
                 onChange={(e) => setSessionFilter(e.target.value)}
               >
                 <option value="ALL">All Sessions</option>
-                {['21-22', '22-23', '23-24', '24-25', '25-26'].map((s) => (
+                {allKnownSessions.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>

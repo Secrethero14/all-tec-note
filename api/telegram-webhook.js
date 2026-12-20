@@ -1,10 +1,21 @@
 // Vercel Serverless Function: /api/telegram-webhook
 // Environment Variables required in Vercel:
-// 1. TELEGRAM_BOT_TOKEN  -> Bot token from @BotFather
-// 2. TELEGRAM_CHANNEL_ID -> Public channel username, e.g. @TECNotesArchive
-// 3. SITE_URL            -> Optional, defaults to https://all-tec-note.vercel.app
+// 1. TELEGRAM_BOT_TOKEN        -> Bot token from @BotFather
+// 2. TELEGRAM_CHANNEL_ID       -> Public channel username, e.g. @TECNotesArchive
+// 3. SITE_URL                  -> Optional, defaults to https://all-tec-note.vercel.app
+// 4. VITE_SUPABASE_URL         -> Optional, enables duplicate file_unique_id detection
+// 5. SUPABASE_SERVICE_ROLE_KEY -> Optional, enables duplicate file_unique_id detection
+
+import { createClient } from '@supabase/supabase-js';
 
 const userContextCache = new Map();
+
+function getSupabase() {
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false } });
+}
 
 async function tgCall(token, method, payload) {
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -87,6 +98,38 @@ export default async function handler(req, res) {
         text: 'দয়া করে একটি PDF, PPTX বা ডকুমেন্ট ফাইল পাঠান।',
       });
       return res.status(200).json({ ok: true });
+    }
+
+    const fileUniqueId = message.document.file_unique_id;
+    const sb = getSupabase();
+    if (sb && fileUniqueId) {
+      const { data: existing } = await sb
+        .from('resources')
+        .select('link, title')
+        .eq('file_unique_id', fileUniqueId)
+        .limit(1)
+        .maybeSingle();
+
+      if (existing?.link) {
+        await tgCall(token, 'sendMessage', {
+          chat_id: chatId,
+          disable_web_page_preview: true,
+          text:
+            `এই ফাইলটি ইতিমধ্যেই আমাদের আর্কাইভে রয়েছে (${existing.title})!\n\n` +
+            `${existing.link}`,
+          reply_markup: {
+            inline_keyboard: [
+              [
+                {
+                  text: '📋 Copy Link',
+                  copy_text: { text: existing.link },
+                },
+              ],
+            ],
+          },
+        });
+        return res.status(200).json({ ok: true });
+      }
     }
 
     // Copy message cleanly into the public channel

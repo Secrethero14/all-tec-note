@@ -138,6 +138,8 @@ function buildPortalUrl({
 
 export default function StudentPortal({
   items,
+  campuses = CAMPUSES,
+  remoteContributors = [],
   existingLinks = [],
   viewedIds,
   starredIds,
@@ -284,6 +286,10 @@ export default function StudentPortal({
 
   const contributorProfiles = useMemo(() => {
     const map = new Map();
+    for (const p of remoteContributors) {
+      if (!p.campus || !p.studentId) continue;
+      map.set(`${p.campus}::${p.studentId}`.toLowerCase(), p);
+    }
     for (const item of items) {
       const campus = item.authorCampus || (item.studentId ? item.campus : '');
       if (!campus || !item.studentId) continue;
@@ -299,10 +305,18 @@ export default function StudentPortal({
       }
     }
     return Array.from(map.values());
-  }, [items]);
+  }, [items, remoteContributors]);
+
+  const allKnownSessions = useMemo(() => {
+    const set = new Set();
+    for (const c of campuses) {
+      for (const s of c.sessions || []) set.add(s);
+    }
+    return Array.from(set);
+  }, [campuses]);
 
   const campusStats = useMemo(() => {
-    const validCampusNames = new Set(CAMPUSES.map((c) => c.name));
+    const validCampusNames = new Set(campuses.map((c) => c.name));
     const map = new Map();
     for (const item of items) {
       // Ignore All TEC, Admin Archive, Not specified in campus-specific leaderboard
@@ -550,6 +564,7 @@ export default function StudentPortal({
           defaultLT={initialSubmitLink ? initialSubmitLT || '' : ''}
           defaultSubject=""
           defaultLink={initialSubmitLink || ''}
+          campuses={campuses}
           existingLinks={existingLinks}
           contributorProfiles={contributorProfiles}
           onKindChange={(newKind) => {
@@ -565,13 +580,15 @@ export default function StudentPortal({
             };
             window.history.replaceState(updated, '', buildPortalUrl(updated));
           }}
-          onSubmitItem={(newItem) => {
-            onSubmitPending(newItem);
+          onSubmitItem={async (newItem) => {
+            const res = await onSubmitPending(newItem);
+            if (res && res.error) return res;
             closeSubmitModal();
             setSubmitSuccess(
               `Thanks! "${newItem.title}" has been sent to the Admin queue for review.`
             );
             setTimeout(() => setSubmitSuccess(''), 6000);
+            return { ok: true };
           }}
         />
       </section>
@@ -676,7 +693,7 @@ export default function StudentPortal({
                     </h4>
                     <div className="resource-sub">
                       Campus:{' '}
-                      {CAMPUSES.some((c) => c.name === item.campus) ? (
+                      {campuses.some((c) => c.name === item.campus) ? (
                         <button
                           type="button"
                           className="author-link"
@@ -1397,7 +1414,7 @@ export default function StudentPortal({
                         selectedCategory === 'ct_solve') && (
                         <option value="All TEC">All TEC (Combined)</option>
                       )}
-                      {CAMPUSES.map((c) => (
+                      {campuses.map((c) => (
                         <option key={c.id} value={c.name}>
                           {c.name}
                         </option>
@@ -1416,7 +1433,7 @@ export default function StudentPortal({
                       onChange={(e) => setSessionFilter(e.target.value)}
                     >
                       <option value="ALL">All Sessions</option>
-                      {['21-22', '22-23', '23-24', '24-25', '25-26'].map(
+                      {allKnownSessions.map(
                         (s) => (
                           <option key={s} value={s}>
                             {s}
@@ -1524,7 +1541,7 @@ export default function StudentPortal({
                           </h4>
                           <div className="resource-sub">
                             Campus:{' '}
-                            {CAMPUSES.some((c) => c.name === item.campus) ? (
+                            {campuses.some((c) => c.name === item.campus) ? (
                               <button
                                 type="button"
                                 className="author-link"

@@ -112,6 +112,7 @@ export default function ResourceForm({
   defaultLT = '',
   defaultSubject = '',
   defaultLink = '',
+  campuses = CAMPUSES,
   existingLinks = [],
   contributorProfiles = [],
   onKindChange,
@@ -177,17 +178,25 @@ export default function ResourceForm({
     }
   }, [occurrences]);
 
+  const allKnownSessions = useMemo(() => {
+    const set = new Set();
+    for (const c of campuses) {
+      for (const s of c.sessions || []) set.add(s);
+    }
+    return Array.from(set);
+  }, [campuses]);
+
   const [campusId, setCampusId] = useState('');
   const [isAllTec, setIsAllTec] = useState(false);
   const selectedCampus = useMemo(
-    () => CAMPUSES.find((c) => c.id === campusId) || null,
-    [campusId]
+    () => campuses.find((c) => c.id === campusId) || null,
+    [campuses, campusId]
   );
 
   const availableSessions = useMemo(() => {
-    if (isAllTec) return ['21-22', '22-23', '23-24', '24-25', '25-26'];
+    if (isAllTec) return allKnownSessions;
     return selectedCampus ? selectedCampus.sessions : [];
-  }, [isAllTec, selectedCampus]);
+  }, [isAllTec, selectedCampus, allKnownSessions]);
 
   const [session, setSession] = useState('');
   useEffect(() => {
@@ -228,8 +237,8 @@ export default function ResourceForm({
   const [validationError, setValidationError] = useState('');
 
   const uploaderSelectedCampus = useMemo(
-    () => CAMPUSES.find((c) => c.id === uploaderCampus) || null,
-    [uploaderCampus]
+    () => campuses.find((c) => c.id === uploaderCampus) || null,
+    [campuses, uploaderCampus]
   );
 
   // Auto-fill contributor info when Campus + Student ID matches a known profile
@@ -335,7 +344,9 @@ export default function ResourceForm({
     if (onKindChange) onKindChange(newKind);
   };
 
-  const handleSubmit = (e) => {
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setValidationError('');
 
@@ -476,48 +487,58 @@ export default function ResourceForm({
       }
     }
 
-    onSubmitItem({
-      id: `item-${Date.now()}`,
-      kind,
-      dept: primaryDept,
-      levelTerm: primaryLT,
-      subject,
-      title: finalTitle,
-      sourceType,
-      link: link.trim(),
-      campus: resourceCampus,
-      session:
-        (kind === 'ct' ||
-          kind === 'ct_solve' ||
-          kind === 'suggestion' ||
-          kind === 'suggestion_solve') &&
-        session
-          ? session
-          : undefined,
-      ctNumber:
-        (kind === 'ct' || kind === 'ct_solve') && ctNumber
-          ? ctNumber
-          : undefined,
-      noteScope: kind === 'note' && noteScope ? noteScope : undefined,
-      solveFormat: kind === 'pyq_solve' && solveFormat ? solveFormat : undefined,
-      solvedUpTo:
-        kind === 'pyq_solve' && solvedUpTo.trim()
-          ? solvedUpTo.trim()
-          : undefined,
-      authorName: baseName,
-      studentId: !isAdmin ? cleanStudentId : undefined,
-      authorCampus: !isAdmin ? uploaderCampusName : undefined,
-      authorSession: !isAdmin && uploaderSession ? uploaderSession : undefined,
-      authorLT: !isAdmin && uploaderLT ? uploaderLT : undefined,
-      uploader: finalUploader,
-      targets: resolvedTargets,
-      status: isAdmin ? 'approved' : 'pending',
-      views: 0,
-      stars: 0,
-      createdAt: new Date().toISOString().slice(0, 10),
-    });
+    setSubmitting(true);
+    try {
+      const result = await onSubmitItem({
+        id: `item-${Date.now()}`,
+        kind,
+        dept: primaryDept,
+        levelTerm: primaryLT,
+        subject,
+        title: finalTitle,
+        sourceType,
+        link: link.trim(),
+        campus: resourceCampus,
+        session:
+          (kind === 'ct' ||
+            kind === 'ct_solve' ||
+            kind === 'suggestion' ||
+            kind === 'suggestion_solve') &&
+          session
+            ? session
+            : undefined,
+        ctNumber:
+          (kind === 'ct' || kind === 'ct_solve') && ctNumber
+            ? ctNumber
+            : undefined,
+        noteScope: kind === 'note' && noteScope ? noteScope : undefined,
+        solveFormat: kind === 'pyq_solve' && solveFormat ? solveFormat : undefined,
+        solvedUpTo:
+          kind === 'pyq_solve' && solvedUpTo.trim()
+            ? solvedUpTo.trim()
+            : undefined,
+        authorName: baseName,
+        studentId: !isAdmin ? cleanStudentId : undefined,
+        authorCampus: !isAdmin ? uploaderCampusName : undefined,
+        authorSession: !isAdmin && uploaderSession ? uploaderSession : undefined,
+        authorLT: !isAdmin && uploaderLT ? uploaderLT : undefined,
+        uploader: finalUploader,
+        targets: resolvedTargets,
+        status: isAdmin ? 'approved' : 'pending',
+        views: 0,
+        stars: 0,
+        createdAt: new Date().toISOString().slice(0, 10),
+      });
 
-    handleKindChange(kind);
+      if (result && result.error) {
+        setValidationError(result.error);
+        return;
+      }
+
+      handleKindChange(kind);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -747,7 +768,7 @@ export default function ResourceForm({
                 <option value="">
                   {isAdmin ? 'Optional (Archive / Unknown)' : 'Tap to select Campus'}
                 </option>
-                {CAMPUSES.map((c) => (
+                {campuses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -773,7 +794,7 @@ export default function ResourceForm({
                 </option>
                 {(availableSessions.length > 0
                   ? availableSessions
-                  : ['21-22', '22-23', '23-24', '24-25', '25-26']
+                  : allKnownSessions
                 ).map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -873,7 +894,7 @@ export default function ResourceForm({
                 <option value="">
                   {isAdmin ? 'Optional (Archive / Unknown)' : 'Tap to select Campus'}
                 </option>
-                {CAMPUSES.map((c) => (
+                {campuses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -913,7 +934,7 @@ export default function ResourceForm({
                 <option value="">
                   {isAdmin ? 'Optional (Archive / Unknown)' : 'Tap to select Campus'}
                 </option>
-                {CAMPUSES.map((c) => (
+                {campuses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -939,7 +960,7 @@ export default function ResourceForm({
                 </option>
                 {(availableSessions.length > 0
                   ? availableSessions
-                  : ['21-22', '22-23', '23-24', '24-25', '25-26']
+                  : allKnownSessions
                 ).map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -1136,7 +1157,7 @@ export default function ResourceForm({
                   {(
                     uploaderSelectedCampus?.sessions ||
                     selectedCampus?.sessions ||
-                    ['21-22', '22-23', '23-24', '24-25', '25-26']
+                    allKnownSessions
                   ).map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -1173,19 +1194,24 @@ export default function ResourceForm({
 
       <button
         type="submit"
-        disabled={privateLinkDetected || duplicateLinkDetected}
+        disabled={submitting || privateLinkDetected || duplicateLinkDetected}
         className="btn btn-primary"
         style={{
           width: '100%',
-          opacity: privateLinkDetected || duplicateLinkDetected ? 0.5 : 1,
+          opacity:
+            submitting || privateLinkDetected || duplicateLinkDetected ? 0.5 : 1,
           cursor:
-            privateLinkDetected || duplicateLinkDetected
+            submitting || privateLinkDetected || duplicateLinkDetected
               ? 'not-allowed'
               : 'pointer',
         }}
       >
         <Upload size={16} />
-        {isAdmin ? 'Publish Now' : 'Submit for Review'}
+        {submitting
+          ? 'Saving...'
+          : isAdmin
+          ? 'Publish Now'
+          : 'Submit for Review'}
       </button>
     </form>
   );

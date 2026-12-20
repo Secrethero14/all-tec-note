@@ -18,6 +18,7 @@ create table if not exists public.resources (
   solved_up_to text,
   author_name text,
   student_id text,
+  author_campus text,
   uploader text not null default 'Student',
   file_unique_id text,
   file_size bigint,
