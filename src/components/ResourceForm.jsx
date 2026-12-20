@@ -68,6 +68,16 @@ export const RESOURCE_CATEGORIES = [
   },
 ];
 
+const UPLOAD_TAB_ORDER = [
+  'note',
+  'pyq_solve',
+  'ct',
+  'ct_solve',
+  'suggestion',
+  'suggestion_solve',
+  'slide',
+];
+
 const SOLVE_FORMATS = [
   'Year-wise Solve',
   'Chapter-wise Solve',
@@ -544,18 +554,22 @@ export default function ResourceForm({
   return (
     <form onSubmit={handleSubmit}>
       {!lockKind && (
-        <div className="source-tabs" style={{ marginBottom: 16, flexWrap: 'wrap' }}>
-          {RESOURCE_CATEGORIES.map((cat) => {
+        <div className="upload-category-grid">
+          {UPLOAD_TAB_ORDER.map((catId) => {
+            const cat = RESOURCE_CATEGORIES.find((c) => c.id === catId);
+            if (!cat) return null;
             const Icon = cat.icon;
             return (
               <button
                 key={cat.id}
                 type="button"
-                className={`source-tab ${kind === cat.id ? 'active' : ''}`}
+                className={`source-tab ${kind === cat.id ? 'active' : ''} ${
+                  cat.id === 'slide' ? 'source-tab-full' : ''
+                }`}
                 onClick={() => handleKindChange(cat.id)}
               >
                 <Icon size={14} />
-                {cat.label}
+                <span>{cat.label}</span>
               </button>
             );
           })}

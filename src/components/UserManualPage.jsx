@@ -88,7 +88,7 @@ export default function UserManualPage({
           </h3>
           <ol className="guide-steps">
             <li>
-              <strong>শেয়ার পেজে যান:</strong> হোমপেজের <strong>Share Resources</strong> বাটনে (অথবা থ্রি-বার মেনু <code>☰</code> থেকে <em>Share Resources</em>) ক্লিক করুন।
+              <strong>শেয়ার পেজে যান:</strong> হোমপেজের <strong>Upload Your Resources</strong> বাটনে (অথবা থ্রি-বার মেনু <code>☰</code> থেকে <em>Upload Your Resources</em>) ক্লিক করুন।
             </li>
             <li>
               <strong>সঠিক ক্যাটাগরি বেছে নিন:</strong> ওপরের ৭টি ট্যাব থেকে আপনি কী শেয়ার করতে চান তা সিলেক্ট করুন।
@@ -178,7 +178,7 @@ export default function UserManualPage({
         </button>
         <button type="button" className="btn btn-primary" onClick={onGoShare}>
           <Plus size={16} />
-          Share Resources
+          Upload Your Resources
         </button>
       </div>
     </section>

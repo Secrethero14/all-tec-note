@@ -566,7 +566,7 @@ export default function StudentPortal({
               Home
             </button>
             <ChevronRight size={14} />
-            <span className="breadcrumb-current">Share Your Resources</span>
+            <span className="breadcrumb-current">Upload Your Resources</span>
           </div>
 
           <button
@@ -580,7 +580,7 @@ export default function StudentPortal({
         </div>
 
         <div className="card-header">
-          <h2 className="card-title">Share Resources</h2>
+          <h2 className="card-title">Upload Your Resources</h2>
           <p className="card-subtitle">
             Select a category below. Submissions appear once approved by an admin.
           </p>
@@ -972,7 +972,7 @@ export default function StudentPortal({
           contributors.length === 0 ? (
             <div className="empty-state">
               আপাতত কেউ কন্ট্রিবিউট করেনি। প্রথম কন্ট্রিবিউটর হতে{' '}
-              <strong>Share Your Resources</strong> থেকে নোট বা প্রশ্ন শেয়ার করুন!
+              <strong>Upload Your Resources</strong> থেকে নোট বা প্রশ্ন শেয়ার করুন!
             </div>
           ) : (
             <div className="leaderboard-list">
@@ -1062,7 +1062,7 @@ export default function StudentPortal({
             }
           >
             <Plus size={16} />
-            Share Resources
+            Upload Your Resources
           </button>
         </div>
 
@@ -1514,7 +1514,7 @@ export default function StudentPortal({
                 <div className="empty-state">
                   No {activeCategoryObj?.label.toLowerCase()} found for{' '}
                   <strong>{formatSubjectLabel(selectedSubject)}</strong> yet. Have
-                  one? Click <strong>Share Your Resources</strong> above!
+                  one? Click <strong>Upload Your Resources</strong> above!
                 </div>
               ) : (
                 <div className="resource-list">

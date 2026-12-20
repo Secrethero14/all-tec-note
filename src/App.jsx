@@ -925,7 +925,7 @@ export default function App() {
             </span>
 
             <a
-              href="https://t.me/+Rc5nAlGZ3505ZWI1"
+              href="https://t.me/tecian"
               target="_blank"
               rel="noreferrer"
               className="btn btn-outline btn-sm footer-tg-btn"
@@ -1052,7 +1052,7 @@ export default function App() {
               onClick={() => navigateFromDrawer({ share: true })}
             >
               <Plus size={17} />
-              Share Resources
+              Upload Your Resources
             </button>
 
             <button
