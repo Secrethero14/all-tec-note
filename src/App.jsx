@@ -568,7 +568,7 @@ export default function App() {
         Skip to content
       </a>
       <header className="topbar">
-        <div className="topbar-inner">
+        <div className={`topbar-inner ${mode === 'student' ? 'topbar-student' : ''}`}>
           <button
             type="button"
             className="brand"
@@ -584,7 +584,7 @@ export default function App() {
             <div className="brand-mark" aria-hidden="true">
               TEC
             </div>
-            <div>
+            <div className="brand-text">
               <h1>TEC Notes</h1>
               <p>{campuses.length} Colleges &middot; 4 Departments &middot; 80 Subjects</p>
             </div>
@@ -610,9 +610,9 @@ export default function App() {
                 className="btn btn-outline btn-sm"
                 aria-label="Open menu"
                 onClick={() => (drawerOpen ? closeDrawer() : openDrawer())}
-                style={{ padding: '7px 10px' }}
+                style={{ width: 36, height: 32, padding: 0, justifyContent: 'center' }}
               >
-                <Menu size={19} />
+                <Menu size={18} />
               </button>
             ) : adminAuth || !isSupabaseConfigured ? (
             <nav className="nav-tabs">

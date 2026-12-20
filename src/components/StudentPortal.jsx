@@ -1140,13 +1140,17 @@ export default function StudentPortal({
                 }}
               >
                 <div className="category-icon">
-                  <Icon size={22} />
+                  <Icon size={21} />
                 </div>
-                <div>
+                <div className="category-body">
                   <h3>{cat.label}</h3>
                   <p>{cat.shortDesc}</p>
-                  <span className="category-count">{count} Available</span>
+                  <span className={`category-count ${count > 0 ? 'has-items' : ''}`}>
+                    <span className="category-dot" aria-hidden="true" />
+                    {count} Available
+                  </span>
                 </div>
+                <ChevronRight size={17} className="category-arrow" aria-hidden="true" />
               </button>
             );
           })}

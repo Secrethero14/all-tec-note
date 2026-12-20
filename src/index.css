@@ -21,8 +21,8 @@
   --star-border: #d6b66f;
   --star-bg: #fbf5e4;
   --star-ink: #7c5812;
-  --font-sans: 'Plus Jakarta Sans', 'Hind Siliguri', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'DM Sans', 'Hind Siliguri', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'DM Sans', 'Hind Siliguri', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 [data-theme='dark'] {
@@ -146,6 +146,10 @@ textarea {
   flex-wrap: wrap;
 }
 
+.topbar-inner.topbar-student {
+  flex-wrap: nowrap;
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -156,6 +160,12 @@ textarea {
   text-align: left;
   cursor: pointer;
   color: var(--text);
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-text {
+  min-width: 0;
 }
 
 .brand-mark {
@@ -914,13 +924,13 @@ textarea {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  padding: 20px;
+  padding: 18px 20px;
   text-align: left;
   cursor: pointer;
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.28s ease;
 }
 
 .category-card:hover {
@@ -939,11 +949,17 @@ textarea {
   flex-shrink: 0;
 }
 
+.category-body {
+  flex: 1;
+  min-width: 0;
+}
+
 .category-card h3 {
   font-size: 1rem;
   font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--text);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .category-card p {
@@ -954,15 +970,43 @@ textarea {
 }
 
 .category-count {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--primary);
-  background: var(--primary-soft);
-  padding: 3px 9px;
-  border-radius: 999px;
-  display: inline-block;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.category-count.has-items {
+  color: var(--primary);
+}
+
+.category-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.category-count.has-items .category-dot {
+  background: var(--primary);
+}
+
+.category-arrow {
+  color: var(--text-muted);
+  opacity: 0.55;
+  flex-shrink: 0;
+  margin-top: 2px;
+  transition: transform 0.16s ease, opacity 0.16s ease, color 0.16s ease;
+}
+
+.category-card:hover .category-arrow {
+  opacity: 1;
+  color: var(--primary);
+  transform: translateX(2px);
 }
 
 .breadcrumb-bar {
@@ -1254,12 +1298,13 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .theme-toggle {
   position: relative;
-  width: 62px;
-  height: 36px;
+  width: 52px;
+  height: 32px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface-muted);
@@ -1267,6 +1312,7 @@ textarea {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   transition: background-color 0.28s ease, border-color 0.28s ease;
 }
 
@@ -1275,8 +1321,8 @@ textarea {
 }
 
 .theme-toggle-thumb {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   background: var(--surface);
   color: var(--text);
@@ -1292,7 +1338,7 @@ textarea {
 }
 
 .theme-toggle.is-dark .theme-toggle-thumb {
-  transform: translateX(26px) rotate(360deg);
+  transform: translateX(20px) rotate(360deg);
   background: var(--primary);
   color: #ffffff;
   border-color: transparent;
@@ -1308,12 +1354,34 @@ textarea {
 }
 
 .theme-toggle.is-dark:active .theme-toggle-thumb {
-  transform: translateX(26px) scale(0.92);
+  transform: translateX(20px) scale(0.92);
 }
 
 @media (max-width: 600px) {
   .topbar-inner {
-    padding: 12px 16px;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    font-size: 0.75rem;
+  }
+
+  .brand h1 {
+    font-size: 0.96875rem;
+  }
+
+  .brand p {
+    font-size: 0.71875rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .main-container {
