@@ -1200,6 +1200,50 @@ textarea {
   color: var(--primary);
 }
 
+.footer-credits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.footer-credit-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.footer-credit-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.footer-credit-role {
+  color: var(--text-muted);
+}
+
+.footer-inline-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.footer-inline-contact:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
 .footer-inner {
   width: 100%;
   display: flex;

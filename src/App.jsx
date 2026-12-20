@@ -905,18 +905,27 @@ export default function App() {
 
             <div className="footer-block footer-block-right">
               <span className="footer-kicker">
-                Have some suggestion or wanna say something about the website?
+                Concept, Content &amp; Development
               </span>
-              <div className="footer-btn-row">
-                <a
-                  href="https://www.facebook.com/share/1Cj5ErqvTC/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-outline btn-sm footer-link-btn"
-                >
-                  <MessageCircle size={14} />
-                  Contact Developer
-                </a>
+              <div className="footer-credits">
+                <div className="footer-credit-row">
+                  <span className="footer-credit-name">Tanay Chowdhury</span>
+                  <span className="footer-credit-role">Founder &amp; Content Lead (Notes &amp; Resources)</span>
+                </div>
+                <div className="footer-credit-row">
+                  <span className="footer-credit-name">Rafi Chowdhury</span>
+                  <span className="footer-credit-role">Platform Developer</span>
+                  <a
+                    href="https://www.facebook.com/share/1Cj5ErqvTC/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="footer-inline-contact"
+                    title="Have some suggestion or wanna say something about the website?"
+                  >
+                    <MessageCircle size={13} />
+                    Suggestions / Contact
+                  </a>
+                </div>
               </div>
             </div>
           </div>
