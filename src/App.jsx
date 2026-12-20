@@ -15,10 +15,12 @@ import {
   Lock,
   LogOut,
   Menu,
+  Moon,
   Plus,
   Settings,
   ShieldCheck,
   Star,
+  Sun,
   Trash2,
   Upload,
   Users,
@@ -48,6 +50,14 @@ const STARRED_KEY = 'tec_notes_hub_starred_v1';
 const VISITOR_KEY = 'tec_notes_hub_visitors_v1';
 const VISITOR_DATE_KEY = 'tec_notes_hub_visit_date_v1';
 const ADMIN_AUTH_KEY = 'tec_notes_admin_auth_v1';
+const THEME_KEY = 'tec_notes_theme_v1';
+
+function getInitialTheme() {
+  if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark') {
+    return 'dark';
+  }
+  return 'light';
+}
 
 function TwoEyesIcon({ size = 16 }) {
   return (
@@ -151,6 +161,25 @@ export default function App() {
   const [visitorCount, setVisitorCount] = useState(0);
   const [displayVisitors, setDisplayVisitors] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [theme, setTheme] = useState(getInitialTheme);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.setAttribute('data-theme', 'dark');
+    } else {
+      root.removeAttribute('data-theme');
+    }
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage failures in private browsing
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   const [adminAuth, setAdminAuth] = useState(loadAdminAuth);
   const [adminError, setAdminError] = useState('');
@@ -561,17 +590,31 @@ export default function App() {
             </div>
           </button>
 
-          {mode === 'student' ? (
+          <div className="header-actions">
             <button
               type="button"
-              className="btn btn-outline btn-sm"
-              aria-label="Open menu"
-              onClick={() => (drawerOpen ? closeDrawer() : openDrawer())}
-              style={{ padding: '7px 10px' }}
+              className={`theme-toggle ${theme === 'dark' ? 'is-dark' : ''}`}
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              <Menu size={19} />
+              <span className="theme-toggle-thumb">
+                <span className="theme-toggle-icon" key={theme}>
+                  {theme === 'dark' ? <Moon size={15} /> : <Sun size={15} />}
+                </span>
+              </span>
             </button>
-          ) : adminAuth || !isSupabaseConfigured ? (
+            {mode === 'student' ? (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                aria-label="Open menu"
+                onClick={() => (drawerOpen ? closeDrawer() : openDrawer())}
+                style={{ padding: '7px 10px' }}
+              >
+                <Menu size={19} />
+              </button>
+            ) : adminAuth || !isSupabaseConfigured ? (
             <nav className="nav-tabs">
               <button
                 type="button"
@@ -637,13 +680,14 @@ export default function App() {
               Student View
             </button>
           )}
+          </div>
         </div>
       </header>
 
       <main id="main-content" className="main-container">
         {mode === 'student' ? (
           loadingData && items.length === 0 ? (
-            <div className="card" style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
+            <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
               Loading resources...
             </div>
           ) : (
@@ -1550,8 +1594,8 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                           style={{
                             marginTop: 8,
                             padding: '8px 10px',
-                            background: '#f8fafc',
-                            border: '1px solid #e2e8f0',
+                            background: 'var(--bg)',
+                            border: '1px solid var(--border)',
                             borderRadius: 8,
                             fontSize: '0.8rem',
                           }}
