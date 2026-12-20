@@ -1241,7 +1241,7 @@ textarea {
   padding: 2px 9px;
   border-radius: var(--r-sm);
   border: 1px solid var(--primary);
-  background: var(--primary-soft);
+  background: transparent;
   color: var(--primary);
   font-weight: 600;
   text-decoration: none;
@@ -1264,7 +1264,7 @@ textarea {
 
 .footer-rect-btn.btn-outline {
   border-color: var(--primary);
-  background: var(--primary-soft);
+  background: transparent;
   color: var(--primary);
 }
 
