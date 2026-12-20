@@ -552,9 +552,9 @@ export default function StudentPortal({
         </div>
 
         <div className="card-header">
-          <h2 className="card-title">Share Your Resources</h2>
+          <h2 className="card-title">Share Resources</h2>
           <p className="card-subtitle">
-            Choose what you want to share — your submission appears after Admin review.
+            Select a category below. Submissions appear once approved by an admin.
           </p>
         </div>
 
@@ -586,7 +586,7 @@ export default function StudentPortal({
             if (res && res.error) return res;
             closeSubmitModal();
             setSubmitSuccess(
-              `Thanks! "${newItem.title}" has been sent to the Admin queue for review.`
+              `"${newItem.title}" submitted for review. It will appear once approved.`
             );
             setTimeout(() => setSubmitSuccess(''), 6000);
             return { ok: true };
@@ -686,9 +686,9 @@ export default function StudentPortal({
                   <div className="resource-info">
                     <h4>
                       {item.title}
-                      <span className="tag tag-blue">{catLabel}</span>
-                      <span className="tag">
-                        {item.dept} &bull; {item.levelTerm} &bull; {item.subject}
+                      <span className="tag">{catLabel}</span>
+                      <span className="tag tag-code">
+                        {item.dept} &middot; {item.levelTerm} &middot; {item.subject}
                       </span>
                       {isViewed && <span className="tag tag-green">✓ Viewed</span>}
                     </h4>
@@ -817,9 +817,9 @@ export default function StudentPortal({
                   <div className="resource-info">
                     <h4>
                       {item.title}
-                      <span className="tag tag-blue">{catLabel}</span>
-                      <span className="tag">
-                        {item.dept} &bull; {item.levelTerm} &bull; {item.subject}
+                      <span className="tag">{catLabel}</span>
+                      <span className="tag tag-code">
+                        {item.dept} &middot; {item.levelTerm} &middot; {item.subject}
                       </span>
                       {isViewed && <span className="tag tag-green">✓ Viewed</span>}
                     </h4>
@@ -913,11 +913,11 @@ export default function StudentPortal({
         <div className="shared-box-header" style={{ marginBottom: 14 }}>
           <div>
             <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Award size={20} color="#2563eb" />
+              <Award size={20} style={{ color: 'var(--primary)' }} />
               Top Contributors
             </h2>
             <p className="card-subtitle">
-              Tap any person or campus to view all their uploaded resources.
+              Select a person or campus to view their uploaded resources.
             </p>
           </div>
           <div className="source-tabs" style={{ marginBottom: 0 }}>
@@ -958,20 +958,20 @@ export default function StudentPortal({
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span className="rank-badge">#{idx + 1}</span>
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text)' }}>
                         {c.name}{' '}
                         {c.studentId ? (
-                          <span style={{ fontWeight: 400, fontSize: '0.76rem', color: '#64748b' }}>
-                            ({c.campus} &bull; {c.studentId})
+                          <span style={{ fontWeight: 400, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                            ({c.campus} &middot; {c.studentId})
                           </span>
                         ) : null}
                       </div>
-                      <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
-                        {c.count} Uploads &bull; {c.stars} Stars
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        {c.count} Uploads &middot; {c.stars} Stars
                       </div>
                     </div>
                   </div>
-                  <ChevronRight size={15} color="#64748b" />
+                  <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} />
                 </button>
               ))}
             </div>
@@ -992,15 +992,15 @@ export default function StudentPortal({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <span className="rank-badge">#{idx + 1}</span>
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#0f172a' }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text)' }}>
                       {c.name} ({c.total})
                     </div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
-                      Notes: {c.notes} &bull; CT: {c.ct} &bull; Solves: {c.solves} &bull; Sugg: {c.suggestions}
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      Notes: {c.notes} &middot; CT: {c.ct} &middot; Solves: {c.solves} &middot; Sugg: {c.suggestions}
                     </div>
                   </div>
                 </div>
-                <ChevronRight size={15} color="#64748b" />
+                <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} />
               </button>
             ))}
           </div>
@@ -1015,9 +1015,9 @@ export default function StudentPortal({
       <section className="hero-banner">
         <div className="hero-top">
           <div>
-            <h2>TEC Academic Resources</h2>
+            <h2>Textile Engineering Course Archive</h2>
             <p>
-              Notes, CT Questions, PYQ Solves, CT Solves, Slides &amp; Suggestions across 10 TEC Campuses.
+              Notes, CT papers, previous year solves, lecture slides, and exam suggestions across {campuses.length} campuses.
             </p>
           </div>
           <button
@@ -1034,7 +1034,7 @@ export default function StudentPortal({
             }
           >
             <Plus size={16} />
-            Share Your Resources
+            Share Resources
           </button>
         </div>
 
@@ -1496,35 +1496,35 @@ export default function StudentPortal({
                         <div className="resource-info">
                           <h4>
                             {item.title}
-                            <span className="tag tag-blue">
+                            <span className="tag">
                               {item.sourceType === 'telegram'
                                 ? 'Telegram'
                                 : 'Google Drive'}
                             </span>
                             {item.subject === 'All Subjects' && (
-                              <span className="tag tag-purple">
-                                All Subjects Pack
+                              <span className="tag">
+                                All Subjects
                               </span>
                             )}
                             {(item.kind === 'ct' || item.kind === 'ct_solve') && (
-                              <span className="tag tag-amber">
-                                {item.ctNumber} &bull; {item.session}
+                              <span className="tag tag-code">
+                                {item.ctNumber} &middot; {item.session}
                               </span>
                             )}
                             {(item.kind === 'suggestion' ||
                               item.kind === 'suggestion_solve') &&
                               item.session && (
-                                <span className="tag tag-amber">
+                                <span className="tag tag-code">
                                   Session {item.session}
                                 </span>
                               )}
                             {item.kind === 'note' && item.noteScope && (
-                              <span className="tag tag-teal">{item.noteScope}</span>
+                              <span className="tag">{item.noteScope}</span>
                             )}
                             {item.kind === 'pyq_solve' && item.solveFormat && (
-                              <span className="tag tag-teal">
+                              <span className="tag">
                                 {item.solveFormat}
-                                {item.solvedUpTo ? ` • ${item.solvedUpTo}` : ''}
+                                {item.solvedUpTo ? ` · ${item.solvedUpTo}` : ''}
                               </span>
                             )}
                             {isSharedEverywhere && (

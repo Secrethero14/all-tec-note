@@ -534,17 +534,30 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <header className="topbar">
         <div className="topbar-inner">
-          <div className="brand">
-            <div className="brand-icon">
-              <BookOpen size={20} />
+          <button
+            type="button"
+            className="brand"
+            onClick={() => {
+              if (mode === 'student') {
+                navigateFromDrawer({});
+              } else {
+                switchMode('student');
+              }
+            }}
+          >
+            <div className="brand-mark" aria-hidden="true">
+              TEC
             </div>
             <div>
-              <h1>TEC Notes &amp; CT Hub</h1>
-              <p>{campuses.length} Campuses &bull; 4 Departments &bull; 80 Theory Subjects</p>
+              <h1>TEC Notes</h1>
+              <p>{campuses.length} Colleges &middot; 4 Departments &middot; 80 Subjects</p>
             </div>
-          </div>
+          </button>
 
           {mode === 'student' ? (
             <button
@@ -625,7 +638,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main-container">
+      <main id="main-content" className="main-container">
         {mode === 'student' ? (
           loadingData && items.length === 0 ? (
             <div className="card" style={{ textAlign: 'center', padding: 40, color: '#64748b' }}>
@@ -817,11 +830,10 @@ export default function App() {
 
       <footer className="app-footer">
         <div className="footer-inner">
-          <span>TEC Notes &amp; CT Hub &bull; Built for all {campuses.length} TEC Campuses</span>
+          <span>TEC Notes &mdash; Academic Archive for {campuses.length} Textile Engineering Colleges</span>
           <span className="visitor-pill" title="Unique daily visitors">
-            <span className="visitor-dot" />
             <Users size={14} />
-            Total Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
+            Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
           </span>
         </div>
       </footer>
@@ -865,7 +877,7 @@ export default function App() {
               onClick={() => navigateFromDrawer({ share: true })}
             >
               <Plus size={17} />
-              Share Your Resources
+              Share Resources
             </button>
           </aside>
         </div>
@@ -897,7 +909,7 @@ function AdminLoginGate({ onVerify }) {
     <div className="card" style={{ maxWidth: 440, margin: '32px auto' }}>
       <div className="card-header">
         <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Lock size={19} color="#2563eb" />
+          <Lock size={19} style={{ color: 'var(--primary)' }} />
           Admin Verification
         </h2>
         <p className="card-subtitle">
@@ -1364,24 +1376,24 @@ function StudentExplorer({
                 <div className="resource-info">
                   <h4>
                     {item.title}
-                    <span className="tag tag-blue">
+                    <span className="tag">
                       {item.sourceType === 'telegram' ? 'Telegram' : 'Google Drive'}
                     </span>
                     {item.subject === 'All Subjects' && (
-                      <span className="tag tag-purple">All Subjects Pack</span>
+                      <span className="tag">All Subjects</span>
                     )}
                     {(item.kind === 'ct' || item.kind === 'ct_solve') && (
-                      <span className="tag tag-amber">
-                        {item.ctNumber} &bull; {item.session}
+                      <span className="tag tag-code">
+                        {item.ctNumber} &middot; {item.session}
                       </span>
                     )}
                     {item.kind === 'note' && item.noteScope && (
-                      <span className="tag tag-teal">{item.noteScope}</span>
+                      <span className="tag">{item.noteScope}</span>
                     )}
                     {item.kind === 'pyq_solve' && item.solveFormat && (
-                      <span className="tag tag-teal">
+                      <span className="tag">
                         {item.solveFormat}
-                        {item.solvedUpTo ? ` • ${item.solvedUpTo}` : ''}
+                        {item.solvedUpTo ? ` · ${item.solvedUpTo}` : ''}
                       </span>
                     )}
                     {isSharedEverywhere && (
@@ -1480,16 +1492,16 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                     >
                       {item.status === 'approved' ? 'Published' : 'Pending Approval'}
                     </span>
-                    <span className="tag tag-blue">
+                    <span className="tag">
                       {getCategoryLabel(item.kind)}
                     </span>
                     {(item.kind === 'ct' || item.kind === 'ct_solve') && (
-                      <span className="tag tag-amber">
+                      <span className="tag tag-code">
                         {item.ctNumber} ({item.session})
                       </span>
                     )}
                     {item.kind === 'pyq_solve' && item.solvedUpTo && (
-                      <span className="tag tag-teal">{item.solvedUpTo}</span>
+                      <span className="tag">{item.solvedUpTo}</span>
                     )}
                   </h4>
                   <div className="resource-sub">
@@ -1550,7 +1562,7 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                                 href={safeHref(ex.link)}
                                 target="_blank"
                                 rel="noreferrer"
-                                style={{ color: '#2563eb', fontWeight: 600 }}
+                                style={{ color: 'var(--primary)', fontWeight: 600 }}
                               >
                                 Open
                               </a>

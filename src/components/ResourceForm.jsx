@@ -656,7 +656,7 @@ export default function ResourceForm({
         {occurrences.length === 1 && (
           <div
             className="helper-note"
-            style={{ marginTop: 0, marginBottom: 14, color: '#16a34a', fontWeight: 500 }}
+            style={{ marginTop: 0, marginBottom: 14, color: 'var(--success)', fontWeight: 600 }}
           >
             ✓ Auto-selected:{' '}
             {DEPARTMENTS.find((d) => d.id === occurrences[0].dept)?.name ||
@@ -669,7 +669,7 @@ export default function ResourceForm({
           <div className="shared-box" style={{ marginBottom: 14 }}>
             <div className="shared-box-header">
               <h4>
-                <Layers size={15} color="#2563eb" />
+                <Layers size={15} style={{ color: 'var(--primary)' }} />
                 {kind === 'ct'
                   ? `একই টার্মের (${levelTerm}) কোন কোন ডিপার্টমেন্টের জন্য? (কমপক্ষে ১টি টিক দিন)`
                   : 'এটি কোন কোন ডিপার্টমেন্ট ও টার্মের জন্য উপযোগী? (কমপক্ষে ১টি টিক দিন)'}
@@ -992,9 +992,9 @@ export default function ResourceForm({
         )}
       </div>
 
-      {/* Section 2: Resource Link & Instructions */}
+      {/* Section 2: File Link & Instructions */}
       <div className="form-section">
-        <div className="form-section-title">2. Add File Link</div>
+        <div className="form-section-title">2. File Link</div>
 
         <div className="source-tabs">
           <button
@@ -1085,7 +1085,7 @@ export default function ResourceForm({
         {!isAdmin && profileAutoFilled && (
           <div
             className="helper-note"
-            style={{ marginTop: 0, marginBottom: 10, color: '#16a34a', fontWeight: 500 }}
+            style={{ marginTop: 0, marginBottom: 10, color: 'var(--success)', fontWeight: 600 }}
           >
             ✓ আপনার প্রোফাইল অটো-ফিল হয়েছে (অন্য কেউ আপলোড করলে Clear Info চাপুন)।
           </div>
