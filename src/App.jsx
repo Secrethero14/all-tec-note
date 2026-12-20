@@ -18,7 +18,6 @@ import {
   MessageCircle,
   Moon,
   Plus,
-  Send,
   Settings,
   ShieldCheck,
   Star,
@@ -59,6 +58,20 @@ function getInitialTheme() {
     return 'dark';
   }
   return 'light';
+}
+
+function TelegramBrandIcon({ size = 15 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M21.9 4.6a1.1 1.1 0 0 0-1.15-.18L2.72 11.44a1.05 1.05 0 0 0 .06 1.98l4.46 1.46 1.72 5.44a.9.9 0 0 0 1.48.38l2.58-2.46 4.78 3.5a1.1 1.1 0 0 0 1.72-.66l2.8-15.4a1.1 1.1 0 0 0-.42-1.08ZM9.65 14.3l-.55 3.6-1.1-3.52 9.9-6.28-8.25 6.2Z" />
+    </svg>
+  );
 }
 
 function TwoEyesIcon({ size = 16 }) {
@@ -191,7 +204,7 @@ export default function App() {
     if (!isSupabaseConfigured || !supabase) {
       let target = 1;
       try {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = new Date().toLocaleDateString('en-CA');
         const prev = parseInt(localStorage.getItem(VISITOR_KEY) || '0', 10);
         const lastDate = localStorage.getItem(VISITOR_DATE_KEY);
         if (lastDate !== today) {
@@ -245,24 +258,42 @@ export default function App() {
           }
         }
 
-        // Visitor count: increment once per unique daily visit
-        const today = new Date().toISOString().slice(0, 10);
+        // Visitor count: increment once per unique daily visit (local date)
+        const today = new Date().toLocaleDateString('en-CA');
         const lastDate = localStorage.getItem(VISITOR_DATE_KEY);
+        let currentVisitors = 0;
+
         if (lastDate !== today) {
-          const { data: vCount } = await supabase.rpc('increment_site_visitors');
-          localStorage.setItem(VISITOR_DATE_KEY, today);
-          if (!cancelled && typeof vCount === 'number') {
-            setVisitorCount(vCount);
+          const { data: vCount, error: rpcErr } = await supabase.rpc('increment_site_visitors');
+          const parsed = Number(vCount);
+          if (!rpcErr && Number.isFinite(parsed) && parsed > 0) {
+            currentVisitors = parsed;
+            localStorage.setItem(VISITOR_DATE_KEY, today);
           }
-        } else {
+        }
+
+        if (currentVisitors <= 0) {
           const { data: stat } = await supabase
             .from('site_stats')
             .select('visitors')
             .eq('id', 'global')
             .maybeSingle();
-          if (!cancelled && stat?.visitors != null) {
-            setVisitorCount(Number(stat.visitors));
+          const fetched = Number(stat?.visitors);
+          if (Number.isFinite(fetched) && fetched > 0) {
+            currentVisitors = fetched;
+            localStorage.setItem(VISITOR_DATE_KEY, today);
+          } else {
+            const { data: vCount, error: rpcErr } = await supabase.rpc('increment_site_visitors');
+            const parsed = Number(vCount);
+            if (!rpcErr && Number.isFinite(parsed) && parsed > 0) {
+              currentVisitors = parsed;
+              localStorage.setItem(VISITOR_DATE_KEY, today);
+            }
           }
+        }
+
+        if (!cancelled && currentVisitors > 0) {
+          setVisitorCount(currentVisitors);
         }
       } catch (err) {
         console.error('Supabase load error:', err);
@@ -584,7 +615,7 @@ export default function App() {
             }}
           >
             <div className="brand-mark" aria-hidden="true">
-              TEC
+              ATN
             </div>
             <div className="brand-text">
               <h1>All TEC Note</h1>
@@ -878,60 +909,65 @@ export default function App() {
 
       <footer className="app-footer">
         <div className="footer-container">
-          <div className="footer-top-grid">
-            <div className="footer-block">
-              <span className="footer-kicker">Join for latest update</span>
-              <div className="footer-btn-row">
-                <a
-                  href="https://t.me/+Rc5nAlGZ3505ZWI1"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-outline btn-sm footer-link-btn"
-                >
-                  <Send size={14} />
-                  Retakian Syndicate
-                </a>
-                <a
-                  href="https://t.me/+Rc5nAlGZ3505ZWI1"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-outline btn-sm footer-link-btn"
-                >
-                  <Send size={14} />
-                  Tecian
-                </a>
-              </div>
-            </div>
+          <div className="footer-telegram-bar">
+            <a
+              href="https://t.me/+Rc5nAlGZ3505ZWI1"
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline btn-sm footer-tg-btn"
+            >
+              <TelegramBrandIcon size={15} />
+              Retakian Syndicate
+            </a>
 
-            <div className="footer-block footer-block-right">
-              <span className="footer-kicker">
-                Concept, Content &amp; Development
-              </span>
-              <div className="footer-credits">
-                <div className="footer-credit-row">
-                  <span className="footer-credit-role">Founder, Retakian Syndicate:</span>
-                  <span className="footer-credit-name">Tanay Chowdhury</span>
-                </div>
-                <div className="footer-credit-row">
-                  <span className="footer-credit-role">Developer:</span>
-                  <span className="footer-credit-name">Rafi Chowdhury</span>
-                  <a
-                    href="https://www.facebook.com/share/1Cj5ErqvTC/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="footer-inline-contact"
-                    title="Have some suggestion or wanna say something about the website?"
-                  >
-                    <MessageCircle size={13} />
-                    Suggestions / Contact
-                  </a>
-                </div>
-              </div>
-            </div>
+            <span className="footer-kicker footer-tg-label">
+              Join Telegram for latest updates
+            </span>
+
+            <a
+              href="https://t.me/+Rc5nAlGZ3505ZWI1"
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline btn-sm footer-tg-btn"
+            >
+              <TelegramBrandIcon size={15} />
+              Tecian
+            </a>
           </div>
 
-          <div className="footer-inner">
-            <span>All TEC Note &mdash; Textile Engineering Academic Archive</span>
+          <div className="footer-credits-center">
+            <p className="footer-credit-line">
+              Founder of Retakian Syndicate:{' '}
+              <strong className="footer-credit-name">Tanay Chowdhury</strong>
+            </p>
+            <p className="footer-credit-line">
+              This website is developed by{' '}
+              <a
+                href="https://www.facebook.com/share/1Cj5ErqvTC/"
+                target="_blank"
+                rel="noreferrer"
+                className="footer-author-link"
+              >
+                Rafi Chowdhury
+              </a>
+              {' '}&mdash; Have any suggestion or want to know something?{' '}
+              <a
+                href="https://www.facebook.com/share/1Cj5ErqvTC/"
+                target="_blank"
+                rel="noreferrer"
+                className="footer-inline-contact"
+              >
+                <MessageCircle size={13} />
+                Tap to Contact
+                <ExternalLink size={11} />
+              </a>
+            </p>
+          </div>
+
+          <div className="footer-bottom-center">
+            <p className="footer-brand-line">
+              All TEC Note &mdash; Textile Engineering College Notes &amp; Resources &middot; Built with love &amp; precision
+            </p>
             <span className="visitor-pill" title="Unique daily visitors">
               <Users size={14} />
               Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
