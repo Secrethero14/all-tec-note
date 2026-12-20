@@ -18,6 +18,7 @@ import {
   LEVEL_TERMS,
   formatSubjectLabel,
 } from '../data/curriculum';
+import { safeHref } from '../lib/supabase';
 import ResourceForm, { RESOURCE_CATEGORIES } from './ResourceForm';
 
 function TwoEyesIcon({ size = 17 }) {
@@ -728,7 +729,7 @@ export default function StudentPortal({
                     </button>
 
                     <a
-                      href={item.link}
+                      href={safeHref(item.link)}
                       target="_blank"
                       rel="noreferrer"
                       className="btn btn-primary btn-sm"
@@ -857,7 +858,7 @@ export default function StudentPortal({
                     </button>
 
                     <a
-                      href={item.link}
+                      href={safeHref(item.link)}
                       target="_blank"
                       rel="noreferrer"
                       className="btn btn-primary btn-sm"
@@ -1589,7 +1590,7 @@ export default function StudentPortal({
                           </button>
 
                           <a
-                            href={item.link}
+                            href={safeHref(item.link)}
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-primary btn-sm"

@@ -1,4 +1,16 @@
+import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+
+function safeCompare(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length !== bufB.length || bufA.length === 0) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function isValidHttpUrl(url) {
+  return /^https?:\/\//i.test((url || '').trim());
+}
 
 function getServiceClient() {
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -11,7 +23,7 @@ function getServiceClient() {
 
 async function verifyAdmin(supabase, email, passcode) {
   const expectedPasscode = process.env.ADMIN_PASSCODE || '';
-  if (!expectedPasscode || passcode !== expectedPasscode) {
+  if (!safeCompare(passcode, expectedPasscode)) {
     return { ok: false, error: 'Invalid passcode' };
   }
 
@@ -94,9 +106,33 @@ export default async function handler(req, res) {
     }
 
     if (action === 'create') {
+      const p = payload || {};
+      if (!isValidHttpUrl(p.link)) {
+        return res.status(400).json({ error: 'Link must start with http:// or https://' });
+      }
       const row = {
-        ...payload,
+        id: p.id,
+        kind: p.kind,
+        dept: p.dept,
+        level_term: p.level_term,
+        subject: p.subject,
+        targets: Array.isArray(p.targets) ? p.targets : [],
+        title: String(p.title || '').slice(0, 300),
+        source_type: p.source_type,
+        link: String(p.link || '').trim(),
+        campus: p.campus || null,
+        session: p.session || null,
+        ct_number: p.ct_number || null,
+        note_scope: p.note_scope || null,
+        solve_format: p.solve_format || null,
+        solved_up_to: p.solved_up_to || null,
+        author_name: p.author_name || null,
+        student_id: p.student_id || null,
+        author_campus: p.author_campus || null,
+        uploader: String(p.uploader || 'Admin').slice(0, 120),
         status: 'approved',
+        views: 0,
+        stars: 0,
       };
       const { data, error } = await supabase
         .from('resources')
@@ -138,6 +174,9 @@ export default async function handler(req, res) {
     }
 
     if (action === 'add_session') {
+      if (!auth.isMaster) {
+        return res.status(403).json({ error: 'Only Master Admin can manage sessions' });
+      }
       const { sessionName, campusIds } = payload || {};
       const cleanSession = (sessionName || '').trim();
       if (!cleanSession) {
@@ -174,6 +213,9 @@ export default async function handler(req, res) {
     }
 
     if (action === 'add_admin') {
+      if (!auth.isMaster) {
+        return res.status(403).json({ error: 'Only Master Admin can add admins' });
+      }
       const newEmail = (payload?.email || '').trim().toLowerCase();
       if (!newEmail || !newEmail.includes('@')) {
         return res.status(400).json({ error: 'Valid Gmail is required' });
@@ -190,6 +232,9 @@ export default async function handler(req, res) {
     }
 
     if (action === 'remove_admin') {
+      if (!auth.isMaster) {
+        return res.status(403).json({ error: 'Only Master Admin can remove admins' });
+      }
       const targetEmail = (payload?.email || '').trim().toLowerCase();
       const { error } = await supabase
         .from('admin_users')

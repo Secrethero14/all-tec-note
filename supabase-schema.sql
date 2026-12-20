@@ -9,7 +9,7 @@ create table if not exists public.resources (
   targets jsonb not null default '[]'::jsonb,
   title text not null,
   source_type text not null,
-  link text not null,
+  link text not null check (link ~* '^https?://'),
   campus text,
   session text,
   ct_number text,
@@ -71,14 +71,9 @@ create policy "Public read contributors"
   using (true);
 
 drop policy if exists "Public upsert contributors" on public.contributors;
-create policy "Public upsert contributors"
+create policy "Public insert contributors"
   on public.contributors for insert
   with check (true);
-
-drop policy if exists "Public update contributors" on public.contributors;
-create policy "Public update contributors"
-  on public.contributors for update
-  using (true);
 
 create table if not exists public.site_stats (
   id text primary key,
@@ -128,6 +123,7 @@ create or replace function public.increment_resource_view(row_id text)
 returns void
 language sql
 security definer
+set search_path = public
 as $$
   update public.resources
   set views = views + 1
@@ -138,6 +134,7 @@ create or replace function public.update_resource_star(row_id text, delta intege
 returns void
 language sql
 security definer
+set search_path = public
 as $$
   update public.resources
   set stars = greatest(0, stars + case when delta >= 1 then 1 else -1 end)
@@ -148,6 +145,7 @@ create or replace function public.increment_site_visitors()
 returns bigint
 language plpgsql
 security definer
+set search_path = public
 as $$
 declare
   new_count bigint;

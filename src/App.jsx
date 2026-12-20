@@ -35,6 +35,7 @@ import {
   dbRowToItem,
   isSupabaseConfigured,
   itemToDbRow,
+  safeHref,
   supabase,
 } from './lib/supabase';
 import ResourceForm, { RESOURCE_CATEGORIES } from './components/ResourceForm';
@@ -425,18 +426,15 @@ export default function App() {
       return { error: error.message };
     }
 
-    // Save/update contributor profile for cross-device Campus + Student ID auto-fill
+    // Save contributor profile once (insert-only; ignores conflict if already exists)
     if (newItem.authorCampus && newItem.studentId && newItem.authorName) {
-      await supabase.from('contributors').upsert(
-        {
-          campus: newItem.authorCampus,
-          student_id: newItem.studentId,
-          name: newItem.authorName,
-          session: newItem.authorSession || null,
-          level_term: newItem.authorLT || null,
-        },
-        { onConflict: 'campus,student_id' }
-      );
+      await supabase.from('contributors').insert({
+        campus: newItem.authorCampus,
+        student_id: newItem.studentId,
+        name: newItem.authorName,
+        session: newItem.authorSession || null,
+        level_term: newItem.authorLT || null,
+      });
     }
 
     return { ok: true };
@@ -1419,7 +1417,7 @@ function StudentExplorer({
                   </button>
 
                   <a
-                    href={item.link}
+                    href={safeHref(item.link)}
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-primary btn-sm"
@@ -1464,7 +1462,8 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                       other.id !== item.id &&
                       other.status === 'approved' &&
                       other.kind === item.kind &&
-                      other.subject === item.subject
+                      (other.subject === item.subject ||
+                        (item.kind === 'ct' && other.subject === 'All Subjects'))
                   )
                 : [];
             const isExpanded = openExistingFor === item.id;
@@ -1548,7 +1547,7 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
                                 &bull; {ex.title} ({ex.campus})
                               </span>
                               <a
-                                href={ex.link}
+                                href={safeHref(ex.link)}
                                 target="_blank"
                                 rel="noreferrer"
                                 style={{ color: '#2563eb', fontWeight: 600 }}
@@ -1565,7 +1564,7 @@ function ManagePanel({ items, onUpdateStatus, onDelete }) {
 
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <a
-                    href={item.link}
+                    href={safeHref(item.link)}
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-outline btn-sm"

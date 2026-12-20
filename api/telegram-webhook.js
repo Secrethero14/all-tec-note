@@ -31,12 +31,24 @@ function parseStartParam(param) {
   if (!param) return null;
   const parts = param.split('_');
   if (parts.length !== 3) return null;
-  return { dept: parts[0], lt: `${parts[1]}-${parts[2]}` };
+  const dept = parts[0];
+  const lt = `${parts[1]}-${parts[2]}`;
+  if (!['YE', 'FE', 'WPE', 'AE'].includes(dept)) return null;
+  if (!/^L[1-4]-T[1-2]$/.test(lt)) return null;
+  return { dept, lt };
 }
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(200).send('TEC Notes Telegram Bot Webhook is active.');
+  }
+
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (webhookSecret) {
+    const incomingSecret = req.headers['x-telegram-bot-api-secret-token'];
+    if (incomingSecret !== webhookSecret) {
+      return res.status(403).json({ error: 'Invalid webhook secret' });
+    }
   }
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
