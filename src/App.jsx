@@ -909,12 +909,12 @@ export default function App() {
               </span>
               <div className="footer-credits">
                 <div className="footer-credit-row">
+                  <span className="footer-credit-role">Founder, Retakian Syndicate:</span>
                   <span className="footer-credit-name">Tanay Chowdhury</span>
-                  <span className="footer-credit-role">Founder &amp; Content Lead (Notes &amp; Resources)</span>
                 </div>
                 <div className="footer-credit-row">
+                  <span className="footer-credit-role">Developer:</span>
                   <span className="footer-credit-name">Rafi Chowdhury</span>
-                  <span className="footer-credit-role">Platform Developer</span>
                   <a
                     href="https://www.facebook.com/share/1Cj5ErqvTC/"
                     target="_blank"
