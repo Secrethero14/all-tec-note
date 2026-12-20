@@ -138,8 +138,28 @@ export default function UserManualPage({
           </ol>
 
           <div className="guide-note">
-            <FileWarning size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-            যেকোনো ভুল বা মৃত (Broken) লিংক পেলে বা নিয়ম বুঝতে সমস্যা হলে অ্যাডমিনের সাথে যোগাযোগ করুন।
+            <FileWarning size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+            <span>
+              যেকোনো ভুল বা মৃত (Broken) লিংক পেলে বা নিয়ম বুঝতে সমস্যা হলে অ্যাডমিনের সাথে যোগাযোগ করুন:{' '}
+              <a
+                href="https://www.facebook.com/profile.php?id=61579100066467"
+                target="_blank"
+                rel="noreferrer"
+                className="author-link"
+              >
+                Tanay Chowdhury
+              </a>
+              {' '}(Founder, Retakian Syndicate) /{' '}
+              <a
+                href="https://www.facebook.com/share/1Cj5ErqvTC/"
+                target="_blank"
+                rel="noreferrer"
+                className="author-link"
+              >
+                Rafi Chowdhury
+              </a>
+              {' '}(Developer).
+            </span>
           </div>
         </div>
       </div>

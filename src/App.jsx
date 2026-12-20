@@ -938,7 +938,14 @@ export default function App() {
           <div className="footer-credits-center">
             <p className="footer-credit-line">
               Founder of Retakian Syndicate:{' '}
-              <strong className="footer-credit-name">Tanay Chowdhury</strong>
+              <a
+                href="https://www.facebook.com/profile.php?id=61579100066467"
+                target="_blank"
+                rel="noreferrer"
+                className="footer-author-link"
+              >
+                Tanay Chowdhury
+              </a>
             </p>
             <p className="footer-credit-line">
               This website is developed by{' '}
@@ -950,24 +957,54 @@ export default function App() {
               >
                 Rafi Chowdhury
               </a>
-              {' '}&mdash; Have any suggestion or want to know something?{' '}
-              <a
-                href="https://www.facebook.com/share/1Cj5ErqvTC/"
-                target="_blank"
-                rel="noreferrer"
-                className="footer-inline-contact"
-              >
-                <MessageCircle size={13} />
-                Tap to Contact
-                <ExternalLink size={11} />
-              </a>
             </p>
+            <p className="footer-credit-line">
+              Have any suggestion or want to know something?
+            </p>
+            <a
+              href="https://www.facebook.com/share/1Cj5ErqvTC/"
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline btn-sm footer-rect-btn"
+            >
+              <MessageCircle size={14} />
+              Tap to Contact
+              <ExternalLink size={12} />
+            </a>
           </div>
 
           <div className="footer-bottom-center">
             <p className="footer-brand-line">
-              All TEC Note &mdash; Textile Engineering College Notes &amp; Resources &middot; Built with love &amp; precision
+              All TEC Note &mdash; Find notes &amp; resources of all Textile Engineering Colleges without any hassle.
             </p>
+            <p className="footer-brand-line">Built with love &amp; precision</p>
+            <p className="footer-brand-line">
+              Please upload whatever you have to build resources of this website.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm footer-rect-btn"
+              onClick={() => {
+                setDrawerOpen(false);
+                if (mode !== 'student') {
+                  switchMode('student');
+                  setTimeout(() => {
+                    window.dispatchEvent(
+                      new CustomEvent('tec-portal-nav', { detail: { share: true } })
+                    );
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }, 40);
+                } else {
+                  window.dispatchEvent(
+                    new CustomEvent('tec-portal-nav', { detail: { share: true } })
+                  );
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+            >
+              <Upload size={14} />
+              Upload Resource
+            </button>
             <span className="visitor-pill" title="Unique daily visitors">
               <Users size={14} />
               Visitors: <strong>{displayVisitors.toLocaleString()}</strong>
