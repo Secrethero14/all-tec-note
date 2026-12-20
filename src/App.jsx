@@ -543,8 +543,9 @@ export default function App() {
             type="button"
             className="brand"
             onClick={() => {
+              setDrawerOpen(false);
               if (mode === 'student') {
-                navigateFromDrawer({});
+                window.dispatchEvent(new CustomEvent('tec-portal-nav', { detail: {} }));
               } else {
                 switchMode('student');
               }
@@ -733,7 +734,7 @@ export default function App() {
                 <div className="card-header">
                   <h2 className="card-title">Admin Upload Resource</h2>
                   <p className="card-subtitle">
-                    Select any category to publish directly to the live hub.
+                    Select any category to publish directly to the archive.
                   </p>
                 </div>
 
@@ -765,7 +766,7 @@ export default function App() {
                     const res = await handleAdminCreate(item);
                     if (res && res.error) return res;
                     setAdminSuccessMsg(
-                      `Published "${item.title}" (${getCategoryLabel(item.kind)}) to the live hub!`
+                      `Published "${item.title}" (${getCategoryLabel(item.kind)}).`
                     );
                     setTimeout(() => setAdminSuccessMsg(''), 5000);
                     return { ok: true };

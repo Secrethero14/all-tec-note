@@ -1016,9 +1016,11 @@ export default function ResourceForm({
         </div>
 
         {sourceType === 'telegram' ? (
-          <div style={{ marginBottom: 10 }}>
-            <p className="helper-note" style={{ marginTop: 0, marginBottom: 8 }}>
-              আপনার ফাইলটি কোনো পাবলিক টেলিগ্রাম চ্যানেল বা গ্রুপে থাকলে তার লিংক কপি করে নিচে পেস্ট করুন। অথবা আমাদের বটে <strong>PDF বা PPTX</strong> ফাইল পাঠিয়ে/ফরওয়ার্ড করে পাওয়া লিংকটি এখানে বসান। (সরাসরি ছবি নয়, ছবিগুলোকে PDF বানিয়ে আপলোড করুন।)
+          <div style={{ marginBottom: 12 }}>
+            <p className="helper-note" style={{ marginTop: 0, marginBottom: 10 }}>
+              <strong>১.</strong> ফাইলটি আগে থেকেই কোনো পাবলিক টেলিগ্রাম চ্যানেল বা গ্রুপে থাকলে তার লিংক কপি করে নিচে বসান।
+              <br />
+              <strong>২.</strong> অথবা আমাদের বটে <strong>PDF বা PPTX</strong> ফাইল পাঠিয়ে/ফরওয়ার্ড করে বটের দেওয়া লিংকটি এখানে পেস্ট করুন। <em>(সরাসরি ছবি নয়—ছবিগুলোকে PDF বানিয়ে পাঠান।)</em>
             </p>
             <a
               href={telegramDeepLink}

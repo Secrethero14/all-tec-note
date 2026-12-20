@@ -10,9 +10,27 @@ import { createClient } from '@supabase/supabase-js';
 
 const userContextCache = new Map();
 
+function normalizeSupabaseUrl(raw) {
+  const cleaned = String(raw || '').trim().replace(/^['"]|['"]$/g, '');
+  if (!cleaned) return '';
+  const dashMatch = cleaned.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);
+  if (dashMatch) {
+    return `https://${dashMatch[1]}.supabase.co`;
+  }
+  try {
+    return new URL(cleaned).origin;
+  } catch {
+    return cleaned.replace(/\/+$/, '');
+  }
+}
+
 function getSupabase() {
-  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = normalizeSupabaseUrl(
+    process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
+  );
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
   if (!url || !key) return null;
   return createClient(url, key, { auth: { persistSession: false } });
 }
